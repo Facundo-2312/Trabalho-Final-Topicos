@@ -1,15 +1,15 @@
 # LivreMente
 
-Projeto universitario da disciplina Topicos Avancados em Computacao do sexto semestre de TADS do IFSul.
+Projeto universitário da disciplina Tópicos Avançados em Computação do sexto semestre de TADS do IFSul.
 
-O LivreMente sera um prototipo de acessibilidade computacional que utiliza movimentos da cabeca para navegar por uma interface grafica. Nesta etapa, o projeto contem somente a estrutura inicial e uma janela basica.
+O LivreMente será um protótipo de acessibilidade computacional que utiliza movimentos da cabeça para navegar por uma interface gráfica. Nesta etapa, a interface permite testar a navegação pelo teclado, sem uso da câmera.
 
 ## Requisitos
 
 - Python 3.11
 - Windows
 
-## Preparacao do ambiente
+## Preparação do ambiente
 
 No terminal do Visual Studio Code, na pasta do projeto, crie e ative o ambiente virtual:
 
@@ -25,7 +25,7 @@ python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-## Execucao
+## Execução
 
 Com o ambiente virtual ativado, execute:
 
@@ -33,7 +33,7 @@ Com o ambiente virtual ativado, execute:
 python main.py
 ```
 
-A janela inicial mostra o nome LivreMente e pode ser fechada normalmente.
+A janela mostra botões grandes para testar a interface. Use as setas para mover o foco entre eles; mantenha o foco por 1,5 segundo para ativar a opção. Enter ou espaço também ativam o botão focado imediatamente. Pressione Esc para fechar a janela.
 
 ## Estrutura do projeto
 
@@ -53,4 +53,4 @@ A janela inicial mostra o nome LivreMente e pode ser fechada normalmente.
 `-- requirements.txt
 ```
 
-O reconhecimento facial e o controle por movimentos da cabeca ainda nao foram implementados.
+O reconhecimento facial e o controle por movimentos da cabeça ainda não foram implementados.
