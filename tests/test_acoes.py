@@ -1,4 +1,5 @@
 import unittest
+import os
 
 from livremente.acoes import executar_acao
 
@@ -17,6 +18,13 @@ class ExecutarAcaoTests(unittest.TestCase):
 
     def test_comando_desconhecido_tem_resposta_em_portugues(self):
         self.assertEqual(executar_acao("desconhecido"), "Comando não reconhecido.")
+
+    def test_integracao_de_luz_sem_webhook_permanece_na_demonstracao(self):
+        os.environ.pop("LIVEMENTE_LUZ_WEBHOOK", None)
+        self.assertEqual(
+            executar_acao("Acender luz"),
+            "Comando registrado (modo de demonstração).",
+        )
 
 
 if __name__ == "__main__":

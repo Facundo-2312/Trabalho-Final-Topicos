@@ -80,6 +80,7 @@ O usuário centraliza o rosto e calibra a posição neutra. Os movimentos são d
 |-- livremente/
 |   |-- __init__.py
 |   |-- acoes.py
+|   |-- calibracao.py
 |   |-- camera.py
 |   |-- config.py
 |   |-- deteccao_facial.py
@@ -92,4 +93,30 @@ O usuário centraliza o rosto e calibra a posição neutra. Os movimentos são d
 ```
 
 Este protótipo tem finalidade acadêmica e não substitui tecnologias assistivas profissionais.
+
+## Recursos avançados
+
+- Calibração por média de 24 amostras.
+- Configurações persistentes em `%USERPROFILE%\.livremente\perfil.json`.
+- Registro de ações em `%USERPROFILE%\.livremente\registro_testes.csv`.
+- Indicadores de rosto detectado, estado do sistema e FPS.
+- Integração opcional da luz por webhook HTTP local:
+
+```powershell
+$env:LIVEMENTE_LUZ_WEBHOOK="http://127.0.0.1:5000/luz"
+python main.py
+```
+
+Nesse modo, o sistema envia `{"comando":"acender_luz"}` para o endereço configurado. Sem o webhook, continua no modo de demonstração.
+
+## Gerar executável no Windows
+
+Com as dependências instaladas:
+
+```powershell
+python -m pip install pyinstaller
+pyinstaller livremente.spec --clean --noconfirm
+```
+
+O executável será gerado em `dist\LivreMente\LivreMente.exe`.
 
