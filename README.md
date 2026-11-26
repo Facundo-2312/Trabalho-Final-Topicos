@@ -2,12 +2,14 @@
 
 Projeto universitário da disciplina Tópicos Avançados em Computação do sexto semestre de TADS do IFSul.
 
-O LivreMente será um protótipo de acessibilidade computacional que utiliza movimentos da cabeça para navegar por uma interface gráfica. Nesta etapa, a interface permite testar a navegação pelo teclado, sem uso da câmera.
+O LivreMente é um protótipo acadêmico de tecnologia assistiva. Ele usa uma câmera, OpenCV e MediaPipe Face Mesh para detectar a posição do rosto e navegar por opções acessíveis com movimentos da cabeça. A seleção é confirmada por permanência; as ações são demonstrativas e não controlam dispositivos físicos.
 
 ## Requisitos
 
-- Python 3.11
+- Python 3.11 (recomendado)
 - Windows
+- Webcam integrada ou USB para navegação por movimentos da cabeça
+- Câmera opcional: a interface continua disponível pelo teclado
 
 ## Preparação do ambiente
 
@@ -18,7 +20,7 @@ py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 ```
 
-Instale as dependencias:
+Instale as dependências:
 
 ```powershell
 python -m pip install --upgrade pip
@@ -33,7 +35,17 @@ Com o ambiente virtual ativado, execute:
 python main.py
 ```
 
-A janela mostra botões grandes para testar a interface. Use as setas para mover o foco entre eles; mantenha o foco por 1,5 segundo para ativar a opção. Enter ou espaço também ativam o botão focado imediatamente. Pressione Esc para fechar a janela.
+A aplicação abre a câmera automaticamente. Centralize o rosto e use **Calibrar posição neutra** (ou `C`). Depois, incline/mova a cabeça para uma direção e retorne ao centro para avançar ou retroceder entre as opções. Mantenha o foco durante 1,8 segundo para confirmar. As setas navegam, `Enter` ou `Espaço` confirmam imediatamente e `Esc` fecha a aplicação. Se a câmera ou MediaPipe não estiver disponível, é possível demonstrar a interface pelo teclado.
+
+As opções **Preciso de ajuda**, **Quero água** e **Acender luz** exibem respostas na tela. A opção de luz não está conectada a hardware; todas as ações são simuladas para a demonstração acadêmica.
+
+## Testes
+
+Execute os testes unitários de navegação com:
+
+```powershell
+py -3.11 -m unittest discover -s tests -v
+```
 
 ## Estrutura do projeto
 
@@ -53,4 +65,5 @@ A janela mostra botões grandes para testar a interface. Use as setas para mover
 `-- requirements.txt
 ```
 
-O reconhecimento facial e o controle por movimentos da cabeça ainda não foram implementados.
+Este protótipo tem finalidade acadêmica e não substitui tecnologias assistivas profissionais.
+
