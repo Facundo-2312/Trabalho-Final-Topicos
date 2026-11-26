@@ -9,7 +9,13 @@ class CapturaCamera:
 		self._captura = cv2.VideoCapture(indice, cv2.CAP_DSHOW)
 		if not self._captura.isOpened():
 			self._captura.release()
-			raise RuntimeError("Não foi possível abrir a câmera.")
+			self._captura = cv2.VideoCapture(indice)
+		if not self._captura.isOpened():
+			self._captura.release()
+			raise RuntimeError(
+				"Não foi possível abrir a câmera. "
+				"Feche outros aplicativos que possam estar usando-a."
+			)
 		self._captura.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
 		self._captura.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
 

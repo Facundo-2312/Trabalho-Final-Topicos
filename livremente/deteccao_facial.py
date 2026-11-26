@@ -29,7 +29,9 @@ class DetectorFacial:
 		if ancho == 0 or alto == 0:
 			return None
 
-		return (nariz.x - 0.5) / ancho, (nariz.y - 0.5) / alto
+		centro_x = (cara_izquierda.x + cara_derecha.x) / 2
+		centro_y = (frente.y + menton.y) / 2
+		return (nariz.x - centro_x) / ancho, (nariz.y - centro_y) / alto
 
 	def fechar(self):
 		self._face_mesh.close()

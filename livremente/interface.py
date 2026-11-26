@@ -12,7 +12,7 @@ from livremente.config import (
     NOME_APLICACAO,
     TEMPO_ATIVACAO_MS,
 )
-from livremente.navegacao import interpretar_movimento
+from livremente.navegacao import indice_seguinte, interpretar_movimento
 
 
 FUNDO = "#F1F5F2"
@@ -105,7 +105,9 @@ def iniciar_interface():
     def mover_selecao(direcao):
         foco = janela.focus_get()
         indice = botoes.index(foco) if foco in botoes else -1
-        proximo = (indice + direcao) % len(botoes)
+        proximo = indice_seguinte(indice, len(botoes), direcao)
+        if proximo is None:
+            return "break"
         botoes[proximo].focus_set()
         return "break"
 
@@ -116,7 +118,7 @@ def iniciar_interface():
             return
         if movimento_armado:
             movimento_armado = False
-            mover_selecao(1 if direcao in ("direita", "baixo") else -1)
+            mover_selecao(direcao)
 
     def atualizar_camera():
         nonlocal imagem_tk, ciclo_camera_id, posicao_central, calibrar_ao_detectar
@@ -348,6 +350,7 @@ def iniciar_interface():
     for sequencia, callback in atalhos:
         janela.bind(sequencia, callback)
     janela.protocol("WM_DELETE_WINDOW", encerrar)
+    botoes[0].focus_set()
 
     try:
         from livremente.camera import CapturaCamera

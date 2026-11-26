@@ -47,6 +47,32 @@ Execute os testes unitários de navegação com:
 py -3.11 -m unittest discover -s tests -v
 ```
 
+### Registro dos testes
+
+| Verificação | Resultado |
+|---|---|
+| Respostas dos três comandos demonstrativos | Aprovação |
+| Resposta para comando desconhecido | Aprovação |
+| Ignorar deslocamento dentro da zona neutra | Aprovação |
+| Reconhecimento dos movimentos direita, esquerda, cima e baixo | Aprovação |
+| Prioridade do eixo com maior deslocamento | Aprovação |
+| Navegação circular para a direita e esquerda | Aprovação |
+| Navegação segura quando não existem opções | Aprovação |
+
+Os testes atuais cobrem a classificação dos movimentos e as ações textuais. Em demonstrações reais, registre também a iluminação, a câmera utilizada, a distância aproximada do usuário e eventuais seleções acidentais.
+
+## Documentação técnica simplificada
+
+- `main.py`: inicia a aplicação.
+- `livremente/camera.py`: abre a webcam e fornece os fotogramas.
+- `livremente/deteccao_facial.py`: executa o MediaPipe Face Mesh e normaliza a posição do nariz em relação ao rosto.
+- `livremente/navegacao.py`: converte os deslocamentos normalizados em comandos de navegação.
+- `livremente/interface.py`: integra câmera, calibração, seleção por permanência e interface gráfica.
+- `livremente/acoes.py`: retorna as respostas demonstrativas das opções.
+- `livremente/config.py`: concentra janela, limiares e tempo de ativação.
+
+O usuário centraliza o rosto e calibra a posição neutra. Os movimentos são detectados por deslocamento relativo e uma direção só muda a seleção depois que o usuário retorna à zona neutra. Uma opção é executada após permanecer em foco pelo tempo configurado em `TEMPO_ATIVACAO_MS`.
+
 ## Estrutura do projeto
 
 ```text
