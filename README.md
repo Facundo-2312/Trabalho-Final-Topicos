@@ -2,13 +2,13 @@
 
 Projeto universitário da disciplina Tópicos Avançados em Computação do sexto semestre de TADS do IFSul.
 
-O LivreMente é um protótipo acadêmico de tecnologia assistiva. Ele usa uma câmera, OpenCV e MediaPipe Face Mesh para detectar a posição do rosto e navegar por opções acessíveis com movimentos da cabeça. A seleção é confirmada por permanência; as ações são demonstrativas e não controlam dispositivos físicos.
+O LivreMente é um protótipo acadêmico de tecnologia assistiva. Ele usa uma câmera, OpenCV e MediaPipe Face Mesh para oferecer navegação experimental pelo olhar ou por movimentos da cabeça. A seleção é confirmada por permanência. As ações são demonstrativas por padrão; a luz pode ser configurada com um webhook opcional.
 
 ## Requisitos
 
 - Python 3.11 (recomendado)
 - Windows
-- Webcam integrada ou USB para navegação por movimentos da cabeça
+- Webcam integrada ou USB para navegação pelo olhar ou por movimentos da cabeça
 - Câmera opcional: a interface continua disponível pelo teclado
 
 ## Preparação do ambiente
@@ -35,9 +35,15 @@ Com o ambiente virtual ativado, execute:
 python main.py
 ```
 
-A aplicação abre a câmera automaticamente. Centralize o rosto e use **Calibrar posição neutra** (ou `C`). Depois, incline/mova a cabeça para uma direção e retorne ao centro para avançar ou retroceder entre as opções. Mantenha o foco durante 1,8 segundo para confirmar. As setas navegam, `Enter` ou `Espaço` confirmam imediatamente e `Esc` fecha a aplicação. Se a câmera ou MediaPipe não estiver disponível, é possível demonstrar a interface pelo teclado.
+A aplicação inicia no modo **olhar** e abre a câmera automaticamente. Mantenha a cabeça parada e siga com os olhos cada um dos nove círculos de calibração, até a tela principal reaparecer. Depois, olhe diretamente para um botão e mantenha o olhar nele durante o tempo de confirmação (1,8 segundo por padrão). O contorno verde indica o alvo e a barra indica o progresso. Após uma ativação, olhe para fora do botão antes de ativá-lo novamente.
 
-As opções **Preciso de ajuda**, **Quero água** e **Acender luz** exibem respostas na tela. A opção de luz não está conectada a hardware; todas as ações são simuladas para a demonstração acadêmica.
+Para mudar ao modo anterior, selecione **Modo: olhar**. No modo cabeça, calibre a posição neutra, mova a cabeça e retorne ao centro para avançar ou retroceder. O botão de modo também permite voltar ao controle pelo olhar. A calibração do olhar é refeita ao voltar ao modo ou alterar a posição ou o tamanho da janela.
+
+As setas navegam entre as opções, `Enter` ou `Espaço` confirmam imediatamente, `C` inicia a calibração, `K` interrompe a calibração do olhar e permite usar o teclado, e `Esc` fecha a aplicação. Se a câmera ou o MediaPipe não estiver disponível, use o teclado.
+
+Para melhores resultados, posicione-se de frente para a câmera, mantenha a cabeça e a janela estáveis, use iluminação uniforme e mantenha os olhos visíveis. O rastreamento por webcam é experimental: reflexos, óculos, oclusão, iluminação, distância e movimento da cabeça podem reduzir a precisão. É necessário testar a calibração e as seleções com cada pessoa e equipamento; não use o protótipo como único meio de pedir ajuda.
+
+As opções **Preciso de ajuda**, **Quero água** e **Acender luz** exibem respostas na tela. Por padrão, as ações são simuladas; a luz pode ser conectada a um webhook conforme descrito abaixo.
 
 ## Testes
 
@@ -59,19 +65,28 @@ py -3.11 -m unittest discover -s tests -v
 | Navegação circular para a direita e esquerda | Aprovação |
 | Navegação segura quando não existem opções | Aprovação |
 
-Os testes atuais cobrem a classificação dos movimentos e as ações textuais. Em demonstrações reais, registre também a iluminação, a câmera utilizada, a distância aproximada do usuário e eventuais seleções acidentais.
+Os testes incluem cálculo das íris, calibração por pontos, seleção por permanência, movimentos da cabeça e ações textuais. Há um teste gráfico com câmera e olhar simulados, desativado por padrão porque abre uma janela. Para executá-lo quando houver ambiente gráfico:
+
+```powershell
+$env:LIVREMENTE_TESTAR_INTERFACE="1"
+py -3.11 -m unittest discover -s tests -p test_interface_olhar.py -v
+Remove-Item Env:\LIVREMENTE_TESTAR_INTERFACE
+```
+
+Uma simulação não comprova precisão em pessoas reais. Em demonstrações reais, registre a iluminação, a câmera, a distância aproximada, o tempo de seleção e eventuais seleções acidentais.
 
 ## Documentação técnica simplificada
 
 - `main.py`: inicia a aplicação.
 - `livremente/camera.py`: abre a webcam e fornece os fotogramas.
 - `livremente/deteccao_facial.py`: executa o MediaPipe Face Mesh e normaliza a posição do nariz em relação ao rosto.
+- `livremente/olhar.py`: calibra o mapeamento entre as íris e a janela e controla a permanência.
 - `livremente/navegacao.py`: converte os deslocamentos normalizados em comandos de navegação.
 - `livremente/interface.py`: integra câmera, calibração, seleção por permanência e interface gráfica.
 - `livremente/acoes.py`: retorna as respostas demonstrativas das opções.
 - `livremente/config.py`: concentra janela, limiares e tempo de ativação.
 
-O usuário centraliza o rosto e calibra a posição neutra. Os movimentos são detectados por deslocamento relativo e uma direção só muda a seleção depois que o usuário retorna à zona neutra. Uma opção é executada após permanecer em foco pelo tempo configurado em `TEMPO_ATIVACAO_MS`.
+O modo olhar coleta amostras das duas íris para nove pontos e ajusta um mapeamento linear para a janela. A perda dos olhos ou do rosto interrompe a permanência. No modo cabeça, os movimentos são detectados por deslocamento relativo e uma direção só muda a seleção depois que o usuário retorna à zona neutra.
 
 ## Estrutura do projeto
 
@@ -85,7 +100,8 @@ O usuário centraliza o rosto e calibra a posição neutra. Os movimentos são d
 |   |-- config.py
 |   |-- deteccao_facial.py
 |   |-- interface.py
-|   `-- navegacao.py
+|   |-- navegacao.py
+|   `-- olhar.py
 |-- .gitignore
 |-- main.py
 |-- README.md
@@ -96,7 +112,7 @@ Este protótipo tem finalidade acadêmica e não substitui tecnologias assistiva
 
 ## Recursos avançados
 
-- Calibração por média de 24 amostras.
+- Calibração do olhar em nove pontos e calibração da cabeça por média de 24 amostras.
 - Configurações persistentes em `%USERPROFILE%\.livremente\perfil.json`.
 - Registro de ações em `%USERPROFILE%\.livremente\registro_testes.csv`.
 - Indicadores de rosto detectado, estado do sistema e FPS.

@@ -4,6 +4,7 @@ import csv
 import datetime
 import json
 import os
+import time
 import tkinter as tk
 from tkinter import ttk
 
@@ -20,6 +21,7 @@ from livremente.config import (
     TEMPO_ATIVACAO_MS,
 )
 from livremente.navegacao import indice_seguinte, interpretar_movimento
+from livremente.olhar import MapeadorOlhar, PermanenciaOlhar
 
 
 FUNDO = "#EEF3F0"
@@ -60,6 +62,18 @@ def iniciar_interface():
     botoes = []
     fps_medicoes = []
     ultimo_tempo = None
+    modo = "olhar"
+    mapeador = MapeadorOlhar()
+    permanencia = PermanenciaOlhar()
+    alvos_olhar = []
+    alvos_modal = []
+    alvo_destacado = None
+    calibracao_olhar = None
+    tela_calibracao = None
+    geometria_calibrada = None
+    ponto_suave = None
+    modal_configuracoes = None
+    encerrando = False
 
     mensagem = tk.StringVar(value="Centralize o rosto e inicie a calibração.")
     estado_sistema = tk.StringVar(value="SISTEMA INICIALIZANDO")
@@ -134,6 +148,8 @@ def iniciar_interface():
         progresso.set(0)
 
     def encerrar():
+        nonlocal encerrando
+        encerrando = True
         if ciclo_camera_id is not None:
             janela.after_cancel(ciclo_camera_id)
         cancelar_ativacao()
@@ -167,6 +183,8 @@ def iniciar_interface():
 
     def iniciar_ativacao(botao, comando):
         nonlocal temporizador_id, instante_inicio
+        if modo == "olhar":
+            return
         cancelar_ativacao()
         instante_inicio = int(janela.tk.call("clock", "milliseconds"))
         mensagem.set(f"{comando} - mantenha a posição para confirmar")
@@ -177,11 +195,186 @@ def iniciar_interface():
         atualizar_progresso(botao)
 
     def solicitar_calibracao():
-        nonlocal posicao_central
+        nonlocal posicao_central, calibracao_olhar, tela_calibracao
+        nonlocal mapeador, geometria_calibrada, ponto_suave
+        if modo == "olhar":
+            if camera is None or detector is None:
+                mensagem.set("Câmera indisponível. Use o teclado ou reconecte a câmera.")
+                return
+            cancelar_ativacao()
+            permanencia.resetar()
+            destacar_alvo(None)
+            mapeador = MapeadorOlhar()
+            geometria_calibrada = None
+            ponto_suave = None
+            if tela_calibracao is not None:
+                tela_calibracao.destroy()
+            janela.update_idletasks()
+            tela_calibracao = tk.Canvas(janela, bg="#172D24", highlightthickness=0)
+            tela_calibracao.place(x=0, y=0, relwidth=1, relheight=1)
+            tk.Misc.tkraise(tela_calibracao)
+            calibracao_olhar = {
+                "alvos": [(x, y) for y in (0.16, 0.50, 0.84)
+                          for x in (0.14, 0.50, 0.86)],
+                "indice": 0, "inicio": time.monotonic(),
+                "amostras": [], "olhos": [],
+            }
+            desenhar_calibracao()
+            texto_calibracao.set("Calibrando olhar")
+            return
         posicao_central = None
         calibrador.resetar()
         texto_calibracao.set("Calibrando: mantenha a cabeça neutra")
         mensagem.set("Calibração em andamento - não movimente a cabeça.")
+
+    def desenhar_calibracao(aviso=None):
+        if tela_calibracao is None or calibracao_olhar is None:
+            return
+        tela_calibracao.delete("all")
+        largura = janela.winfo_width()
+        altura = janela.winfo_height()
+        indice = calibracao_olhar["indice"]
+        x, y = calibracao_olhar["alvos"][indice]
+        tela_calibracao.create_text(
+            largura / 2, 35, fill="white", font=("Segoe UI", 15, "bold"),
+            text=f"Olhe para o círculo e mantenha a cabeça parada  •  {indice + 1}/9",
+        )
+        tela_calibracao.create_text(
+            largura / 2, 65, fill="#C5E5D8", font=("Segoe UI", 10),
+            text=aviso or "Aguarde a mudança do ponto. K usa o teclado; Esc encerra.",
+        )
+        px, py = x * largura, y * altura
+        tela_calibracao.create_oval(px - 22, py - 22, px + 22, py + 22,
+                                   fill="#65E5AC", outline="white", width=3)
+        tela_calibracao.create_oval(px - 5, py - 5, px + 5, py + 5,
+                                   fill="#173629", outline="")
+
+    def processar_calibracao(olhos, agora):
+        nonlocal calibracao_olhar, tela_calibracao, geometria_calibrada
+        if calibracao_olhar is None:
+            return
+        decorrido = agora - calibracao_olhar["inicio"]
+        if olhos is None:
+            calibracao_olhar["inicio"] = agora
+            calibracao_olhar["amostras"] = []
+            desenhar_calibracao("Olhos não detectados. Ajuste a iluminação e continue olhando.")
+            return
+        if olhos is not None and decorrido >= 1.0:
+            calibracao_olhar["amostras"].append(olhos)
+        if decorrido < 2.5:
+            return
+        amostras = calibracao_olhar["amostras"]
+        if len(amostras) < 8:
+            desenhar_calibracao("Aguardando amostras suficientes. Continue olhando para o ponto.")
+            return
+        calibracao_olhar["olhos"].append(
+            (sum(p[0] for p in amostras) / len(amostras),
+             sum(p[1] for p in amostras) / len(amostras))
+        )
+        calibracao_olhar["indice"] += 1
+        calibracao_olhar["inicio"] = agora
+        calibracao_olhar["amostras"] = []
+        if calibracao_olhar["indice"] < len(calibracao_olhar["alvos"]):
+            desenhar_calibracao()
+            return
+        try:
+            mapeador.calibrar(calibracao_olhar["olhos"], calibracao_olhar["alvos"])
+        except ValueError as erro:
+            mensagem.set(str(erro))
+            texto_calibracao.set("Calibração imprecisa; tentando novamente.")
+            calibracao_olhar["indice"] = 0
+            calibracao_olhar["inicio"] = agora
+            calibracao_olhar["olhos"] = []
+            desenhar_calibracao(f"{erro} A calibração recomeçará.")
+            return
+        else:
+            geometria_calibrada = geometria_janela()
+            mensagem.set("Calibração concluída. Olhe para uma opção para selecioná-la.")
+            texto_calibracao.set("Olhar calibrado")
+        calibracao_olhar = None
+        tela_calibracao.destroy()
+        tela_calibracao = None
+
+    def geometria_janela():
+        return (janela.winfo_rootx(), janela.winfo_rooty(),
+                janela.winfo_width(), janela.winfo_height())
+
+    def destacar_alvo(alvo):
+        nonlocal alvo_destacado
+        if alvo_destacado is not None and alvo_destacado.winfo_exists():
+            alvo_destacado.configure(highlightbackground=BORDA, highlightthickness=2)
+        alvo_destacado = alvo
+        if alvo is not None:
+            alvo.configure(highlightbackground=VERDE, highlightthickness=3)
+
+    def atualizar_olhar(olhos, agora):
+        nonlocal ponto_suave
+        if calibracao_olhar is not None:
+            processar_calibracao(olhos, agora)
+            return
+        if geometria_calibrada is None:
+            return
+        if geometria_janela() != geometria_calibrada:
+            permanencia.interromper()
+            destacar_alvo(None)
+            progresso.set(0)
+            if modal_configuracoes is None:
+                solicitar_calibracao()
+            else:
+                texto_calibracao.set("Janela alterada: feche as configurações e calibre novamente.")
+            return
+        ponto = mapeador.estimar(olhos)
+        if ponto is None:
+            permanencia.interromper()
+            ponto_suave = None
+            destacar_alvo(None)
+            progresso.set(0)
+            return
+        if ponto_suave is None:
+            ponto_suave = ponto
+        else:
+            ponto_suave = tuple(0.65 * anterior + 0.35 * atual
+                                for anterior, atual in zip(ponto_suave, ponto))
+        x = janela.winfo_rootx() + ponto_suave[0] * janela.winfo_width()
+        y = janela.winfo_rooty() + ponto_suave[1] * janela.winfo_height()
+        candidatos = alvos_modal if modal_configuracoes is not None else alvos_olhar
+        alvo = next((widget for widget in candidatos
+                     if widget.winfo_exists() and widget.winfo_ismapped()
+                     and widget.winfo_rootx() <= x < widget.winfo_rootx() + widget.winfo_width()
+                     and widget.winfo_rooty() <= y < widget.winfo_rooty() + widget.winfo_height()), None)
+        if alvo is not alvo_destacado:
+            destacar_alvo(alvo)
+        percentual, ativado = permanencia.atualizar(alvo, agora, tempo_confirmacao.get() / 1000)
+        progresso.set(percentual * 100)
+        if ativado is not None:
+            ativado.invoke()
+
+    def alternar_modo():
+        nonlocal modo
+        cancelar_ativacao()
+        permanencia.resetar()
+        destacar_alvo(None)
+        modo = "cabeça" if modo == "olhar" else "olhar"
+        botao_modo.configure(text=f"Modo: {modo}")
+        solicitar_calibracao()
+
+    def usar_teclado():
+        nonlocal calibracao_olhar, tela_calibracao, geometria_calibrada, modo
+        cancelar_ativacao()
+        modo = "olhar"
+        botao_modo.configure(text="Modo: olhar")
+        calibracao_olhar = None
+        geometria_calibrada = None
+        permanencia.resetar()
+        destacar_alvo(None)
+        if tela_calibracao is not None:
+            tela_calibracao.destroy()
+            tela_calibracao = None
+        progresso.set(0)
+        texto_calibracao.set("Controle pelo olhar pausado.")
+        mensagem.set("Modo teclado: use as setas e Enter. Pressione C para calibrar o olhar.")
+        botoes[0].focus_set()
+        return "break"
 
     def mover_selecao(direcao):
         foco = janela.focus_get()
@@ -220,19 +413,35 @@ def iniciar_interface():
         if not sucesso:
             estado_rosto.set("Aguardando sinal da câmera")
             estado_sistema.set("CONECTANDO")
+            cancelar_ativacao()
+            permanencia.interromper()
+            destacar_alvo(None)
+            if modo == "olhar" and calibracao_olhar is not None:
+                processar_calibracao(None, time.monotonic())
             ciclo_camera_id = janela.after(100, atualizar_camera)
             return
 
         rgb = camera.cv2.cvtColor(fotograma, camera.cv2.COLOR_BGR2RGB)
-        posicao = detector.detectar_posicao(rgb)
-        if posicao is None:
+        pontos = detector.detectar_pontos(rgb)
+        if pontos is None:
             estado_rosto.set("Rosto não detectado")
             estado_sistema.set("AJUSTE A CÂMERA")
-            tratar_movimento(None)
+            cancelar_ativacao()
         else:
             estado_rosto.set("Rosto detectado")
             estado_sistema.set("SISTEMA ATIVO")
-            if posicao_central is None:
+        if modo == "olhar":
+            olhos = detector.posicao_olhos(pontos) if pontos is not None else None
+            if pontos is not None and olhos is None:
+                estado_rosto.set("Olhos não detectados ou fechados")
+            atualizar_olhar(olhos, time.monotonic())
+            if encerrando:
+                return
+        elif pontos is not None:
+            posicao = detector.posicao_cabeca(pontos)
+            if posicao is None:
+                cancelar_ativacao()
+            elif posicao_central is None:
                 posicao_central = calibrador.adicionar(posicao)
                 if posicao_central is not None:
                     texto_calibracao.set("Posição neutra calibrada")
@@ -244,13 +453,11 @@ def iniciar_interface():
                 if max(abs(deslocamento_x), abs(deslocamento_y)) < LIMIAR_ZONA_NEUTRA:
                     tratar_movimento(None)
                 else:
-                    tratar_movimento(
-                        interpretar_movimento(
-                            deslocamento_x,
-                            deslocamento_y,
-                            sensibilidade.get(),
-                        )
+                    direcao = interpretar_movimento(
+                        deslocamento_x, deslocamento_y, sensibilidade.get()
                     )
+                    if direcao is not None:
+                        tratar_movimento(direcao)
 
         imagem = Image.fromarray(rgb)
         imagem.thumbnail((640, 390), Image.Resampling.LANCZOS)
@@ -265,12 +472,35 @@ def iniciar_interface():
         return "break"
 
     def abrir_configuracoes():
+        nonlocal modal_configuracoes, alvos_modal
+        if modal_configuracoes is not None:
+            return
         modal = tk.Toplevel(janela)
+        modal_configuracoes = modal
+        alvos_modal = []
         modal.title("Configurações")
-        modal.geometry("420x300")
+        modal.geometry(f"460x450+{janela.winfo_rootx() + 80}+{janela.winfo_rooty() + 100}")
         modal.configure(bg=SUPERFICIE)
         modal.transient(janela)
         modal.grab_set()
+
+        def fechar_modal():
+            nonlocal modal_configuracoes, alvos_modal
+            destacar_alvo(None)
+            permanencia.resetar()
+            progresso.set(0)
+            alvos_modal = []
+            modal_configuracoes = None
+            modal.destroy()
+
+        def botao_modal(pai, texto, comando):
+            botao = tk.Button(
+                pai, text=texto, command=comando, font=("Segoe UI", 10, "bold"),
+                fg=TEXTO, bg=VERDE_CLARO, relief="flat", padx=12, pady=5,
+                highlightbackground=BORDA, highlightthickness=2,
+            )
+            alvos_modal.append(botao)
+            return botao
 
         tk.Label(
             modal, text="Preferências de controle",
@@ -284,6 +514,12 @@ def iniciar_interface():
             variable=tempo_confirmacao, length=360,
             bg=SUPERFICIE, troughcolor=BORDA, highlightthickness=0,
         ).pack(anchor="w", padx=24)
+        linha_tempo = tk.Frame(modal, bg=SUPERFICIE)
+        linha_tempo.pack(fill="x", padx=24)
+        botao_modal(linha_tempo, "− 0,5 s", lambda: tempo_confirmacao.set(
+            max(800, tempo_confirmacao.get() - 500))).pack(side="left")
+        botao_modal(linha_tempo, "+ 0,5 s", lambda: tempo_confirmacao.set(
+            min(5000, tempo_confirmacao.get() + 500))).pack(side="right")
 
         tk.Label(modal, text="Sensibilidade do movimento",
                  fg=SECUNDARIO, bg=SUPERFICIE).pack(anchor="w", padx=24, pady=(12, 0))
@@ -292,13 +528,18 @@ def iniciar_interface():
             variable=sensibilidade, length=360,
             bg=SUPERFICIE, troughcolor=BORDA, highlightthickness=0,
         ).pack(anchor="w", padx=24)
+        linha_sensibilidade = tk.Frame(modal, bg=SUPERFICIE)
+        linha_sensibilidade.pack(fill="x", padx=24)
+        botao_modal(linha_sensibilidade, "− 0,02", lambda: sensibilidade.set(
+            max(0.08, sensibilidade.get() - 0.02))).pack(side="left")
+        botao_modal(linha_sensibilidade, "+ 0,02", lambda: sensibilidade.set(
+            min(0.30, sensibilidade.get() + 0.02))).pack(side="right")
 
-        tk.Button(
-            modal, text="Guardar preferências", command=lambda: (salvar_perfil(), modal.destroy()),
-            font=("Segoe UI", 11, "bold"), fg="white", bg=VERDE,
-            activebackground="#105B48", activeforeground="white",
-            relief="flat", padx=16, pady=8,
-        ).pack(anchor="e", padx=24, pady=20)
+        linha_botoes = tk.Frame(modal, bg=SUPERFICIE)
+        linha_botoes.pack(fill="x", padx=24, pady=12)
+        botao_modal(linha_botoes, "Cancelar", fechar_modal).pack(side="left")
+        botao_modal(linha_botoes, "Guardar", lambda: (salvar_perfil(), fechar_modal())).pack(side="right")
+        modal.protocol("WM_DELETE_WINDOW", fechar_modal)
 
     carregar_perfil()
 
@@ -319,11 +560,22 @@ def iniciar_interface():
         font=("Segoe UI", 9, "bold"), fg=SECUNDARIO, bg=BORDA,
         padx=10, pady=5,
     ).pack(side="right", padx=(8, 0))
-    tk.Button(
+    botao_configuracoes = tk.Button(
         cabecalho, text="Configurações", command=abrir_configuracoes,
         font=("Segoe UI", 10, "bold"), fg=TEXTO, bg=SUPERFICIE,
         activebackground=VERDE_CLARO, relief="flat", padx=14, pady=7,
-    ).pack(side="right")
+        highlightbackground=BORDA, highlightthickness=2,
+    )
+    botao_configuracoes.pack(side="right")
+    alvos_olhar.append(botao_configuracoes)
+    botao_modo = tk.Button(
+        cabecalho, text="Modo: olhar", command=alternar_modo,
+        font=("Segoe UI", 10, "bold"), fg=TEXTO, bg=SUPERFICIE,
+        relief="flat", padx=14, pady=7,
+        highlightbackground=BORDA, highlightthickness=2,
+    )
+    botao_modo.pack(side="right", padx=8)
+    alvos_olhar.append(botao_modo)
 
     conteudo = tk.Frame(janela, bg=FUNDO)
     conteudo.pack(fill="both", expand=True, padx=26, pady=(0, 14))
@@ -389,6 +641,7 @@ def iniciar_interface():
         botao.bind("<FocusIn>", lambda evento, b=botao, c=comando: iniciar_ativacao(b, c))
         botao.bind("<FocusOut>", lambda evento: cancelar_ativacao())
         botoes.append(botao)
+        alvos_olhar.append(botao)
 
     ttk.Progressbar(
         painel_acoes, variable=progresso, maximum=100, mode="determinate",
@@ -408,26 +661,30 @@ def iniciar_interface():
 
     rodape = tk.Frame(janela, bg=FUNDO)
     rodape.pack(fill="x", padx=26, pady=(0, 18))
-    tk.Button(
-        rodape, text="Calibrar posição neutra", command=solicitar_calibracao,
+    botao_calibrar = tk.Button(
+        rodape, text="Calibrar", command=solicitar_calibracao,
         font=("Segoe UI", 10, "bold"), fg="white", bg=VERDE,
         activebackground="#105B48", activeforeground="white",
-        relief="flat", padx=16, pady=8,
-    ).pack(side="left")
+        relief="flat", padx=16, pady=8, highlightbackground=BORDA, highlightthickness=2,
+    )
+    botao_calibrar.pack(side="left")
+    alvos_olhar.append(botao_calibrar)
     tk.Label(
         rodape, textvariable=estado_sistema,
         font=("Segoe UI", 9, "bold"), fg=VERDE, bg=VERDE_CLARO,
         padx=10, pady=6,
     ).pack(side="left", padx=10)
     tk.Label(
-        rodape, text="← → navegar  ·  Enter confirmar  ·  C calibrar  ·  Esc sair",
+        rodape, text="Setas navegar  ·  Enter confirmar  ·  C calibrar  ·  K teclado  ·  Esc sair",
         font=("Segoe UI", 9), fg=SECUNDARIO, bg=FUNDO,
     ).pack(side="left", padx=8)
-    tk.Button(
+    botao_sair = tk.Button(
         rodape, text="Sair", command=encerrar,
         font=("Segoe UI", 9, "bold"), fg=TEXTO, bg=BORDA,
-        relief="flat", padx=14, pady=8,
-    ).pack(side="right")
+        relief="flat", padx=14, pady=8, highlightbackground=BORDA, highlightthickness=2,
+    )
+    botao_sair.pack(side="right")
+    alvos_olhar.append(botao_sair)
 
     atalhos = (
         ("<Right>", lambda evento: mover_selecao("direita")),
@@ -438,6 +695,7 @@ def iniciar_interface():
         ("<space>", lambda evento: ativar_foco()),
         ("<Escape>", lambda evento: encerrar()),
         ("c", lambda evento: solicitar_calibracao()),
+        ("k", lambda evento: usar_teclado()),
     )
     for sequencia, callback in atalhos:
         janela.bind(sequencia, callback)
@@ -451,6 +709,7 @@ def iniciar_interface():
         camera = CapturaCamera()
         detector = DetectorFacial()
         estado_sistema.set("SISTEMA ATIVO")
+        janela.after(500, solicitar_calibracao)
         ciclo_camera_id = janela.after(0, atualizar_camera)
     except Exception as erro:
         if camera is not None:
