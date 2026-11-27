@@ -30,6 +30,15 @@ class OlhosTests(unittest.TestCase):
         self.assertIsNone(DetectorFacial.posicao_olhos(pontos))
         self.assertIsNone(DetectorFacial.posicao_olhos(pontos[:468]))
 
+    def test_estado_distingue_abertura_piscada_e_dados_invalidos(self):
+        pontos = self.pontos()
+        self.assertEqual(DetectorFacial.estado_olhos(pontos), "aberto")
+        pontos[145].y = pontos[159].y
+        self.assertEqual(DetectorFacial.estado_olhos(pontos), "transição")
+        pontos[374].y = pontos[386].y
+        self.assertEqual(DetectorFacial.estado_olhos(pontos), "fechado")
+        self.assertIsNone(DetectorFacial.estado_olhos(pontos[:468]))
+
 
 class MapeadorTests(unittest.TestCase):
     def test_calibra_e_estima_ponto_da_tela(self):
@@ -52,30 +61,86 @@ class MapeadorTests(unittest.TestCase):
 
 
 class PermanenciaTests(unittest.TestCase):
-    def test_confirma_uma_vez_e_exige_sair_do_alvo(self):
+    def test_tres_segundos_exigem_piscada_e_saida_antes_de_repetir(self):
         controle = PermanenciaOlhar()
-        self.assertEqual(controle.atualizar("agua", 0, 2), (0.0, None))
-        self.assertEqual(controle.atualizar("agua", 1, 2), (0.5, None))
-        self.assertEqual(controle.atualizar("agua", 2, 2), (1.0, "agua"))
-        self.assertEqual(controle.atualizar("agua", 4, 2), (0.0, None))
-        controle.atualizar(None, 5, 2)
-        controle.atualizar("agua", 6, 2)
-        self.assertEqual(controle.atualizar("agua", 8, 2), (1.0, "agua"))
+        self.assertEqual(controle.atualizar("agua", 0, "aberto"), (0.0, None))
+        controle.atualizar("agua", 1, "aberto")
+        controle.atualizar("agua", 2, "aberto")
+        self.assertEqual(controle.atualizar("agua", 2.99, "aberto"), (2.99 / 3, None))
+        self.assertFalse(controle.esperando_piscada)
+        self.assertEqual(controle.atualizar("agua", 3, "aberto"), (1.0, None))
+        self.assertTrue(controle.esperando_piscada)
+        self.assertEqual(controle.atualizar("agua", 3.1, "fechado"), (1.0, None))
+        self.assertEqual(controle.atualizar("agua", 3.2, "aberto"), (1.0, "agua"))
+        self.assertEqual(controle.atualizar("agua", 7, "aberto"), (0.0, None))
+        controle.atualizar(None, 8, "aberto")
+        controle.atualizar("agua", 9, "aberto")
+        controle.atualizar("agua", 10, "aberto")
+        controle.atualizar("agua", 11, "aberto")
+        self.assertEqual(controle.atualizar("agua", 12, "aberto"), (1.0, None))
 
     def test_perda_de_deteccao_cancela_e_nao_libera_repeticao(self):
         controle = PermanenciaOlhar()
-        controle.atualizar("agua", 0, 2)
+        controle.atualizar("agua", 0, "aberto")
+        controle.atualizar("agua", 1, "aberto")
+        controle.atualizar("agua", 2, "aberto")
+        controle.atualizar("agua", 3, "aberto")
+        controle.atualizar("agua", 3.1, "fechado")
+        controle.atualizar(None, 3.15, None)
+        self.assertEqual(controle.atualizar("agua", 3.2, "aberto"), (0.0, None))
+        controle.atualizar("agua", 4.2, "aberto")
+        controle.atualizar("agua", 5.2, "aberto")
+        controle.atualizar("agua", 6.2, "aberto")
+        controle.atualizar("agua", 6.3, "fechado")
+        self.assertEqual(controle.atualizar("agua", 6.4, "aberto"), (1.0, "agua"))
         controle.interromper()
-        self.assertEqual(controle.atualizar("agua", 3, 2), (0.0, None))
-        self.assertEqual(controle.atualizar("agua", 5, 2), (1.0, "agua"))
-        controle.interromper()
-        self.assertEqual(controle.atualizar("agua", 8, 2), (0.0, None))
+        self.assertEqual(controle.atualizar("agua", 8, "aberto"), (0.0, None))
 
     def test_mudar_de_alvo_reinicia_o_tempo(self):
         controle = PermanenciaOlhar()
-        controle.atualizar("ajuda", 0, 2)
-        self.assertEqual(controle.atualizar("agua", 1.9, 2), (0.0, None))
-        self.assertEqual(controle.atualizar("agua", 3.9, 2), (1.0, "agua"))
+        controle.atualizar("ajuda", 0, "aberto")
+        controle.atualizar("ajuda", 1, "aberto")
+        controle.atualizar("ajuda", 2, "aberto")
+        controle.atualizar("ajuda", 3, "aberto")
+        controle.atualizar("ajuda", 3.1, "fechado")
+        self.assertEqual(controle.atualizar("agua", 3.2, "aberto"), (0.0, None))
+        self.assertFalse(controle.esperando_piscada)
+
+    def test_piscada_antes_do_aviso_pausa_tempo_sem_confirmar(self):
+        controle = PermanenciaOlhar()
+        controle.atualizar("agua", 0, "aberto")
+        controle.atualizar("agua", 1, "transição")
+        controle.atualizar("agua", 1.1, "fechado")
+        self.assertEqual(controle.atualizar("agua", 1.2, "aberto"), (1 / 3, None))
+        self.assertFalse(controle.esperando_piscada)
+        controle.atualizar("agua", 2.2, "aberto")
+        self.assertEqual(controle.atualizar("agua", 3.2, "aberto"), (1.0, None))
+
+    def test_fechamento_longo_cancela_confirmacao(self):
+        controle = PermanenciaOlhar()
+        controle.atualizar("agua", 0, "aberto")
+        controle.atualizar("agua", 1, "aberto")
+        controle.atualizar("agua", 2, "aberto")
+        controle.atualizar("agua", 3, "aberto")
+        controle.atualizar("agua", 3.1, "fechado")
+        self.assertEqual(controle.atualizar("agua", 4, "fechado"), (0.0, None))
+        self.assertEqual(controle.atualizar("agua", 4.1, "aberto"), (0.0, None))
+
+    def test_interrupcao_longa_sem_fotogramas_cancela_confirmacao(self):
+        controle = PermanenciaOlhar()
+        controle.atualizar("agua", 0, "aberto")
+        controle.atualizar("agua", 1, "aberto")
+        controle.atualizar("agua", 2, "aberto")
+        controle.atualizar("agua", 3, "aberto")
+        controle.atualizar("agua", 3.1, "fechado")
+        self.assertEqual(controle.atualizar("agua", 4, "aberto"), (0.0, None))
+        self.assertFalse(controle.esperando_piscada)
+
+    def test_intervalo_sem_fotogramas_nao_conta_como_permanencia(self):
+        controle = PermanenciaOlhar()
+        controle.atualizar("agua", 0, "aberto")
+        self.assertEqual(controle.atualizar("agua", 3, "aberto"), (0.0, None))
+        self.assertFalse(controle.esperando_piscada)
 
 
 if __name__ == "__main__":

@@ -19,6 +19,7 @@ from livremente.config import (
     LIMIAR_ZONA_NEUTRA,
     NOME_APLICACAO,
     TEMPO_ATIVACAO_MS,
+    TEMPO_OLHAR_MS,
 )
 from livremente.navegacao import deslocamento_cabeca, indice_seguinte, interpretar_movimento
 from livremente.olhar import MapeadorOlhar, PermanenciaOlhar
@@ -32,6 +33,10 @@ VERDE = "#17715A"
 VERDE_CLARO = "#DDEEE7"
 BORDA = "#D6E1DB"
 PERIGO = "#A04444"
+
+
+def mover_cursor_olhar(janela, x, y):
+    janela.event_generate("<Motion>", warp=True, x=int(x), y=int(y))
 
 
 def iniciar_interface():
@@ -63,7 +68,7 @@ def iniciar_interface():
     botoes = []
     fps_medicoes = []
     ultimo_tempo = None
-    modo = "cabeça"
+    modo = "olhar"
     mapeador = MapeadorOlhar()
     permanencia = PermanenciaOlhar()
     alvos_olhar = []
@@ -79,8 +84,8 @@ def iniciar_interface():
     mensagem = tk.StringVar(value="Centralize o rosto e inicie a calibração.")
     estado_sistema = tk.StringVar(value="SISTEMA INICIALIZANDO")
     estado_rosto = tk.StringVar(value="Aguardando câmera")
-    texto_calibracao = tk.StringVar(value="Neutro não calibrado")
-    texto_movimento = tk.StringVar(value="Movimento: aguardando calibração")
+    texto_calibracao = tk.StringVar(value="Olhar não calibrado")
+    texto_movimento = tk.StringVar(value="Movimento: modo olhar")
     texto_fps = tk.StringVar(value="-- FPS")
     progresso = tk.DoubleVar(value=0)
     tempo_confirmacao = tk.IntVar(value=TEMPO_ATIVACAO_MS)
@@ -134,7 +139,7 @@ def iniciar_interface():
             datetime.datetime.now().isoformat(timespec="seconds"),
             comando,
             origem,
-            tempo_confirmacao.get(),
+            TEMPO_OLHAR_MS if origem == "piscada" else tempo_confirmacao.get(),
             sensibilidade.get(),
         ]
         novo = not os.path.exists(arquivo_testes)
@@ -239,7 +244,7 @@ def iniciar_interface():
             calibracao_olhar = {
                 "alvos": [(x, y) for y in (0.16, 0.50, 0.84)
                           for x in (0.14, 0.50, 0.86)],
-                "indice": 0, "inicio": time.monotonic(),
+                "indice": 0, "inicio": time.monotonic(), "inicio_perda": None,
                 "amostras": [], "olhos": [],
                 "botao_teclado": tk.Button(
                     tela_calibracao,
@@ -260,6 +265,13 @@ def iniciar_interface():
             texto_calibracao.set("Calibrando olhar")
             return
         cancelar_ativacao()
+        permanencia.resetar()
+        destacar_alvo(None)
+        if tela_calibracao is not None:
+            tela_calibracao.destroy()
+            tela_calibracao = None
+        calibracao_olhar = None
+        geometria_calibrada = None
         posicao_central = None
         calibrador.resetar()
         texto_movimento.set("Movimento: aguardando calibração")
@@ -303,10 +315,14 @@ def iniciar_interface():
             return
         decorrido = agora - calibracao_olhar["inicio"]
         if olhos is None:
-            calibracao_olhar["inicio"] = agora
-            calibracao_olhar["amostras"] = []
+            if calibracao_olhar["inicio_perda"] is None:
+                calibracao_olhar["inicio_perda"] = agora
+            elif agora - calibracao_olhar["inicio_perda"] > 1.0:
+                calibracao_olhar["inicio"] = agora
+                calibracao_olhar["amostras"] = []
             desenhar_calibracao("Olhos não detectados. Ajuste a iluminação e continue olhando.")
             return
+        calibracao_olhar["inicio_perda"] = None
         if olhos is not None and decorrido >= 1.0:
             calibracao_olhar["amostras"].append(olhos)
         if decorrido < 2.5:
@@ -337,7 +353,7 @@ def iniciar_interface():
             return
         else:
             geometria_calibrada = geometria_janela()
-            mensagem.set("Calibração concluída. Olhe para uma opção para selecioná-la.")
+            mensagem.set("Olhe para um botão por 3 segundos e pisque para confirmar.")
             texto_calibracao.set("Olhar calibrado")
         calibracao_olhar = None
         tela_calibracao.destroy()
@@ -355,15 +371,25 @@ def iniciar_interface():
         if alvo is not None:
             alvo.configure(highlightbackground=VERDE, highlightthickness=3)
 
-    def atualizar_olhar(olhos, agora):
+    def atualizar_olhar(olhos, estado_olhos, agora):
         nonlocal ponto_suave
         if calibracao_olhar is not None:
             processar_calibracao(olhos, agora)
             return
         if geometria_calibrada is None:
             return
+        foco = janela.focus_get()
+        if (not janela.winfo_viewable() or foco is None
+                or foco.winfo_toplevel() not in (janela, modal_configuracoes)):
+            permanencia.interromper()
+            ponto_suave = None
+            destacar_alvo(None)
+            progresso.set(0)
+            mensagem.set("Controle pausado: volte à janela do LivreMente.")
+            return
         if geometria_janela() != geometria_calibrada:
             permanencia.interromper()
+            ponto_suave = None
             destacar_alvo(None)
             progresso.set(0)
             if modal_configuracoes is None:
@@ -371,31 +397,68 @@ def iniciar_interface():
             else:
                 texto_calibracao.set("Janela alterada: feche as configurações e calibre novamente.")
             return
+        if estado_olhos in ("fechado", "transição"):
+            percentual, _ = permanencia.atualizar(
+                permanencia.alvo, agora, estado_olhos
+            )
+            progresso.set(percentual * 100)
+            if permanencia.alvo is None:
+                destacar_alvo(None)
+                mensagem.set("Olhe para um botão por 3 segundos e pisque para confirmar.")
+            return
         ponto = mapeador.estimar(olhos)
-        if ponto is None:
+        if estado_olhos != "aberto" or ponto is None:
             permanencia.interromper()
             ponto_suave = None
             destacar_alvo(None)
             progresso.set(0)
+            mensagem.set("Olhos não detectados. Ajuste a câmera e tente novamente.")
             return
         if ponto_suave is None:
             ponto_suave = ponto
         else:
             ponto_suave = tuple(0.65 * anterior + 0.35 * atual
                                 for anterior, atual in zip(ponto_suave, ponto))
-        x = janela.winfo_rootx() + ponto_suave[0] * janela.winfo_width()
-        y = janela.winfo_rooty() + ponto_suave[1] * janela.winfo_height()
+        largura = janela.winfo_width()
+        altura = janela.winfo_height()
+        x_rel = ponto_suave[0] * largura
+        y_rel = ponto_suave[1] * altura
+        x = janela.winfo_rootx() + x_rel
+        y = janela.winfo_rooty() + y_rel
+        if 0 <= x_rel < largura and 0 <= y_rel < altura:
+            mover_cursor_olhar(janela, x_rel, y_rel)
         candidatos = alvos_modal if modal_configuracoes is not None else alvos_olhar
-        alvo = next((widget for widget in candidatos
-                     if widget.winfo_exists() and widget.winfo_ismapped()
-                     and widget.winfo_rootx() <= x < widget.winfo_rootx() + widget.winfo_width()
-                     and widget.winfo_rooty() <= y < widget.winfo_rooty() + widget.winfo_height()), None)
+
+        def encontrar_alvo(px, py):
+            return next((widget for widget in candidatos
+                         if widget.winfo_exists() and widget.winfo_ismapped()
+                         and widget.winfo_rootx() <= px < widget.winfo_rootx() + widget.winfo_width()
+                         and widget.winfo_rooty() <= py < widget.winfo_rooty() + widget.winfo_height()), None)
+
+        alvo = encontrar_alvo(x, y)
+        if permanencia.pausa_inicio is not None:
+            x_bruto = janela.winfo_rootx() + ponto[0] * largura
+            y_bruto = janela.winfo_rooty() + ponto[1] * altura
+            if encontrar_alvo(x_bruto, y_bruto) is not permanencia.alvo:
+                alvo = None
         if alvo is not alvo_destacado:
             destacar_alvo(alvo)
-        percentual, ativado = permanencia.atualizar(alvo, agora, tempo_confirmacao.get() / 1000)
+        percentual, ativado = permanencia.atualizar(alvo, agora, estado_olhos)
         progresso.set(percentual * 100)
         if ativado is not None:
-            ativado.invoke()
+            if ativado in botoes:
+                comando = opcoes[botoes.index(ativado)][1]
+                ativar_acao(comando, "piscada")
+                mensagem.set(f"Piscada detectada. {mensagem.get()}")
+            else:
+                mensagem.set(f"Piscada detectada: {ativado.cget('text')}.")
+                ativado.invoke()
+        elif permanencia.esperando_piscada:
+            mensagem.set(f"{alvo.cget('text')}: pisque para confirmar.")
+        elif alvo is not None and alvo is not permanencia.bloqueado:
+            mensagem.set(f"{alvo.cget('text')}: mantenha o olhar por 3 segundos.")
+        elif alvo is None:
+            mensagem.set("Olhe para um botão por 3 segundos e pisque para confirmar.")
 
     def alternar_modo():
         nonlocal modo
@@ -538,6 +601,7 @@ def iniciar_interface():
             texto_movimento.set("Movimento: sem sinal da câmera")
             estado_sistema.set("CONECTANDO")
             cancelar_ativacao()
+            ponto_suave = None
             if modo == "cabeça" and posicao_central is None:
                 calibrador.resetar()
             permanencia.interromper()
@@ -562,9 +626,10 @@ def iniciar_interface():
             estado_sistema.set("SISTEMA ATIVO")
         if modo == "olhar":
             olhos = detector.posicao_olhos(pontos) if pontos is not None else None
+            estado_olhos = detector.estado_olhos(pontos)
             if pontos is not None and olhos is None:
                 estado_rosto.set("Olhos não detectados ou fechados")
-            atualizar_olhar(olhos, time.monotonic())
+            atualizar_olhar(olhos, estado_olhos, time.monotonic())
             if encerrando:
                 return
         elif pontos is not None:
@@ -627,7 +692,7 @@ def iniciar_interface():
         modal_configuracoes = modal
         alvos_modal = []
         modal.title("Configurações")
-        modal.geometry(f"460x450+{janela.winfo_rootx() + 80}+{janela.winfo_rooty() + 100}")
+        modal.geometry(f"460x520+{janela.winfo_rootx() + 80}+{janela.winfo_rooty() + 100}")
         modal.configure(bg=SUPERFICIE)
         modal.transient(janela)
         modal.grab_set()
@@ -657,7 +722,7 @@ def iniciar_interface():
             font=("Segoe UI", 16, "bold"), fg=TEXTO, bg=SUPERFICIE,
         ).pack(anchor="w", padx=24, pady=(20, 16))
 
-        tk.Label(modal, text="Tempo de confirmação",
+        tk.Label(modal, text="Tempo de confirmação da cabeça",
                  fg=SECUNDARIO, bg=SUPERFICIE).pack(anchor="w", padx=24)
         tk.Scale(
             modal, from_=800, to=5000, resolution=100, orient="horizontal",
@@ -689,6 +754,14 @@ def iniciar_interface():
         linha_botoes.pack(fill="x", padx=24, pady=12)
         botao_modal(linha_botoes, "Cancelar", fechar_modal).pack(side="left")
         botao_modal(linha_botoes, "Guardar", lambda: (salvar_perfil(), fechar_modal())).pack(side="right")
+        ttk.Progressbar(
+            modal, variable=progresso, maximum=100, mode="determinate",
+            style="Livre.Horizontal.TProgressbar",
+        ).pack(fill="x", padx=24)
+        tk.Label(
+            modal, textvariable=mensagem, fg=TEXTO, bg=SUPERFICIE,
+            wraplength=410, justify="left",
+        ).pack(fill="x", padx=24, pady=(6, 8))
         modal.protocol("WM_DELETE_WINDOW", fechar_modal)
         modal.bind("<Escape>", lambda evento: (fechar_modal(), "break")[1])
         alvos_modal[0].focus_set()
@@ -723,7 +796,7 @@ def iniciar_interface():
     ligar_ativacao_por_foco(botao_configuracoes)
     alvos_olhar.append(botao_configuracoes)
     botao_modo = tk.Button(
-        cabecalho, text="Modo: cabeça", command=alternar_modo,
+        cabecalho, text="Modo: olhar", command=alternar_modo,
         font=("Segoe UI", 10, "bold"), fg=TEXTO, bg=SUPERFICIE,
         relief="flat", padx=14, pady=7,
         highlightbackground=BORDA, highlightcolor=VERDE,
@@ -892,8 +965,7 @@ def iniciar_interface():
             entrar_em_modo_teclado(erro)
             return
         estado_sistema.set("SISTEMA ATIVO")
-        if modo == "cabeça":
-            solicitar_calibracao()
+        solicitar_calibracao()
         ciclo_camera_id = janela.after(0, atualizar_camera)
 
     janela.after(100, iniciar_dispositivos)

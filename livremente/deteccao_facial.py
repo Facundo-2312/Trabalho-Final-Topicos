@@ -43,6 +43,26 @@ class DetectorFacial:
 		)
 
 	@staticmethod
+	def estado_olhos(pontos):
+		"""Retorna aberto, fechado, transição ou None quando não há dados confiáveis."""
+		if pontos is None or len(pontos) < 478:
+			return None
+		aberturas = []
+		for canto1, canto2, superior, inferior in (
+			(33, 133, 159, 145),
+			(362, 263, 386, 374),
+		):
+			largura = abs(pontos[canto2].x - pontos[canto1].x)
+			if largura < 0.005:
+				return None
+			aberturas.append(abs(pontos[inferior].y - pontos[superior].y) / largura)
+		if all(abertura <= 0.10 for abertura in aberturas):
+			return "fechado"
+		if all(abertura >= 0.14 for abertura in aberturas):
+			return "aberto"
+		return "transição"
+
+	@staticmethod
 	def posicao_olhos(pontos):
 		"""Retorna a posição média das íris em relação aos contornos dos olhos."""
 		if len(pontos) < 478:

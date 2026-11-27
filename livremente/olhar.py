@@ -1,6 +1,8 @@
-"""Calibração e seleção por permanência para o controle pelo olhar."""
+"""Calibração e confirmação por permanência e piscada."""
 
 import numpy as np
+
+from livremente.config import TEMPO_OLHAR_MS
 
 
 class MapeadorOlhar:
@@ -35,34 +37,72 @@ class MapeadorOlhar:
 
 class PermanenciaOlhar:
     def __init__(self):
-        self.alvo = None
-        self.inicio = None
         self.bloqueado = None
+        self.interromper()
 
     def resetar(self):
-        self.alvo = None
-        self.inicio = None
         self.bloqueado = None
+        self.interromper()
 
     def interromper(self):
         self.alvo = None
         self.inicio = None
+        self.esperando_piscada = False
+        self.pausa_inicio = None
+        self.fechamento_inicio = None
+        self.ultimo_instante = None
 
-    def atualizar(self, alvo, agora, duracao):
-        """Retorna progresso e alvo ativado; exige sair do alvo antes de repetir."""
+    def atualizar(self, alvo, agora, estado_olhos, duracao=TEMPO_OLHAR_MS / 1000):
+        """Retorna progresso e alvo confirmado após uma piscada deliberada."""
+        if estado_olhos not in ("aberto", "fechado", "transição"):
+            self.interromper()
+            return 0.0, None
+        if self.alvo is not None:
+            if agora - self.ultimo_instante > 1.0:
+                self.interromper()
+            else:
+                self.ultimo_instante = agora
+        if estado_olhos != "aberto":
+            if self.alvo is None:
+                return 0.0, None
+            if self.pausa_inicio is None:
+                self.pausa_inicio = agora
+            if estado_olhos == "fechado" and self.fechamento_inicio is None:
+                self.fechamento_inicio = agora
+            if agora - self.pausa_inicio > 0.8:
+                self.interromper()
+                return 0.0, None
+            return min(1.0, max(0.0, (self.pausa_inicio - self.inicio) / duracao)), None
+
         if alvo != self.bloqueado:
             self.bloqueado = None
         if alvo is None or alvo == self.bloqueado:
-            self.alvo = None
-            self.inicio = None
+            self.interromper()
             return 0.0, None
         if alvo != self.alvo:
+            self.interromper()
             self.alvo = alvo
             self.inicio = agora
+            self.ultimo_instante = agora
+        elif self.pausa_inicio is not None:
+            if agora - self.pausa_inicio > 0.8:
+                self.interromper()
+                self.alvo = alvo
+                self.inicio = agora
+                self.ultimo_instante = agora
+                return 0.0, None
+            fechamento = self.fechamento_inicio
+            confirmou = (self.esperando_piscada and fechamento is not None
+                         and 0.05 <= agora - fechamento <= 0.8
+                         and agora - self.pausa_inicio <= 0.8)
+            self.inicio += agora - self.pausa_inicio
+            self.pausa_inicio = None
+            self.fechamento_inicio = None
+            if confirmou:
+                self.bloqueado = alvo
+                self.interromper()
+                return 1.0, alvo
         progresso = min(1.0, max(0.0, (agora - self.inicio) / duracao))
         if progresso >= 1.0:
-            self.bloqueado = alvo
-            self.alvo = None
-            self.inicio = None
-            return 1.0, alvo
+            self.esperando_piscada = True
         return progresso, None

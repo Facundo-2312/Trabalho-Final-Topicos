@@ -1,3 +1,4 @@
+import csv
 import os
 import tempfile
 import tkinter as tk
@@ -26,10 +27,12 @@ def iniciar_modo_olhar(root):
     if "SISTEMA ATIVO" not in estados:
         root.after(100, lambda: iniciar_modo_olhar(root))
         return
-    next(
+    botao = next((
         widget for widget in widgets(root)
         if isinstance(widget, tk.Button) and widget.cget("text") == "Modo: cabeça"
-    ).invoke()
+    ), None)
+    if botao is not None:
+        botao.invoke()
 
 
 @unittest.skipUnless(
@@ -62,6 +65,12 @@ class InterfaceOlharTests(unittest.TestCase):
                 x, y = estado["posicao"]
                 return (0.0, 0.0, 0.5 + x * 0.4, 0.5 + y * 0.5, 0.4, 0.5)
 
+            def posicao_olhos(self, pontos):
+                return None
+
+            def estado_olhos(self, pontos):
+                return None
+
             def fechar(self):
                 pass
 
@@ -73,6 +82,13 @@ class InterfaceOlharTests(unittest.TestCase):
             ]
 
         def preparar():
+            if "Calibrando olhar" not in respostas():
+                root.after(100, preparar)
+                return
+            next(
+                widget for widget in widgets(root)
+                if isinstance(widget, tk.Button) and widget.cget("text") == "Modo: olhar"
+            ).invoke()
             estado["modo_cabeca"] = any(
                 isinstance(widget, tk.Button) and widget.cget("text") == "Modo: cabeça"
                 for widget in widgets(root)
@@ -170,6 +186,9 @@ class InterfaceOlharTests(unittest.TestCase):
                 return (0.0, 0.0, 0.5, 0.5, 0.4, 0.5)
 
             def posicao_olhos(self, pontos):
+                return None
+
+            def estado_olhos(self, pontos):
                 return None
 
             def fechar(self):
@@ -310,7 +329,8 @@ class InterfaceOlharTests(unittest.TestCase):
             self.skipTest(f"Tk indisponível: {erro}")
 
         estado = {"tempo": 0.0, "modal": False, "ajustou": False,
-                  "guardou": False, "agua": False, "encerrou": False}
+                  "guardou": False, "agua": False, "encerrou": False,
+                  "fechado": False, "aguardou_piscada": False}
 
         def relogio():
             estado["tempo"] += 0.18
@@ -332,6 +352,22 @@ class InterfaceOlharTests(unittest.TestCase):
 
             def posicao_cabeca(self, pontos):
                 return (0.0, 0.0, 0.5, 0.5, 0.4, 0.5)
+
+            def estado_olhos(self, pontos):
+                textos = [
+                    root.getvar(widget.cget("textvariable"))
+                    for widget in widgets(root)
+                    if isinstance(widget, tk.Label) and widget.cget("textvariable")
+                ]
+                if any("Quero água: pisque para confirmar." == texto for texto in textos):
+                    estado["aguardou_piscada"] = not any(
+                        "Pedido de água registrado." in texto for texto in textos
+                    )
+                if any("pisque para confirmar." in texto for texto in textos):
+                    estado["fechado"] = not estado["fechado"]
+                    return "fechado" if estado["fechado"] else "aberto"
+                estado["fechado"] = False
+                return "aberto"
 
             def posicao_olhos(self, pontos):
                 elementos = list(widgets(root))
@@ -359,7 +395,7 @@ class InterfaceOlharTests(unittest.TestCase):
                     else:
                         respostas = [w.cget("textvariable") for w in elementos
                                      if isinstance(w, tk.Label) and w.cget("textvariable")]
-                        if any(root.getvar(var) == "Pedido de água registrado." for var in respostas):
+                        if any(root.getvar(var).endswith("Pedido de água registrado.") for var in respostas):
                             estado["agua"] = True
                         alvo = "Sair" if estado["agua"] else "Quero água"
                     botoes = [w for w in elementos if isinstance(w, tk.Button)
@@ -379,17 +415,25 @@ class InterfaceOlharTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as pasta:
             with patch.object(interface.tk, "Tk", return_value=root), \
                  patch.object(interface, "time", SimpleNamespace(monotonic=relogio)), \
+                 patch.object(interface, "mover_cursor_olhar") as cursor, \
                  patch("livremente.camera.CapturaCamera", Camera), \
                  patch("livremente.deteccao_facial.DetectorFacial", Detector), \
                  patch.object(interface.os.path, "expanduser", return_value=pasta):
+                root.after(100, root.focus_force)
                 root.after(100, lambda: iniciar_modo_olhar(root))
                 interface.iniciar_interface()
+                self.assertTrue(cursor.called, "O olhar não movimentou o cursor.")
             registro = os.path.join(pasta, ".livremente", "registro_testes.csv")
             self.assertTrue(os.path.exists(registro), f"A ação não foi registrada: {estado}")
+            with open(registro, newline="", encoding="utf-8") as arquivo:
+                registros = list(csv.DictReader(arquivo))
+            self.assertEqual(registros[-1]["origem"], "piscada")
+            self.assertEqual(registros[-1]["tempo_confirmacao_ms"], "3000")
 
         self.assertTrue(estado["modal"], "O olhar não abriu as configurações.")
         self.assertTrue(estado["ajustou"], "O olhar não ajustou o tempo.")
         self.assertTrue(estado["guardou"], "O olhar não fechou as configurações.")
+        self.assertTrue(estado["aguardou_piscada"], "A ação não aguardou uma piscada.")
         self.assertTrue(estado["agua"], "O olhar não ativou Quero água.")
         self.assertTrue(estado["encerrou"], f"O olhar não encerrou a aplicação: {estado}")
 
