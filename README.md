@@ -35,9 +35,11 @@ Com o ambiente virtual ativado, execute:
 python main.py
 ```
 
-A aplicação inicia no modo **olhar** e abre a câmera automaticamente. Mantenha a cabeça parada e siga com os olhos cada um dos nove círculos de calibração, até a tela principal reaparecer. Depois, olhe diretamente para um botão e mantenha o olhar nele durante o tempo de confirmação (1,8 segundo por padrão). O contorno verde indica o alvo e a barra indica o progresso. Após uma ativação, olhe para fora do botão antes de ativá-lo novamente.
+A aplicação inicia no modo **cabeça** e abre a câmera automaticamente. Olhe para a câmera e mantenha a cabeça parada enquanto o sistema calibra a posição neutra. Depois da mensagem **Posição neutra calibrada**, mova a cabeça para avançar ou retroceder entre os controles e volte ao centro antes do próximo movimento. A seleção é confirmada por permanência (1,8 segundo por padrão); a barra mostra o progresso. A permanência só começa após um movimento de navegação e é cancelada se o rosto ou o sinal da câmera se perder.
 
-Para mudar ao modo anterior, selecione **Modo: olhar**. No modo cabeça, calibre a posição neutra, mova a cabeça e retorne ao centro para avançar ou retroceder. O botão de modo também permite voltar ao controle pelo olhar. A calibração do olhar é refeita ao voltar ao modo ou alterar a posição ou o tamanho da janela.
+O indicador **Movimento** mostra os deslocamentos X e Y e o limiar configurado. Ao menos um dos valores absolutos precisa alcançar o limiar para navegar; em **Configurações**, um limiar menor aumenta a sensibilidade. Girar ou deslocar a cabeça pode produzir um comando. Mantenha a câmera fixa, pois o movimento da própria câmera também pode ser interpretado como movimento da cabeça.
+
+Para experimentar o modo adicional de olhar, selecione **Modo: cabeça**. Mantenha a cabeça parada e siga com os olhos cada um dos nove círculos de calibração. Depois, olhe diretamente para um botão durante o tempo de confirmação. O contorno verde indica o alvo. Após uma ativação, olhe para fora do botão antes de ativá-lo novamente. A calibração do olhar é refeita ao voltar ao modo ou alterar a posição ou o tamanho da janela. Para abandoná-la, selecione **Usar teclado**, ou pressione `K` ou `Esc`.
 
 As setas navegam por todos os controles; quando o foco estiver em um ajuste, elas alteram seu valor. `Enter` ou `Espaço` ativam o controle focado. `S` abre as configurações, `M` alterna entre olhar e cabeça, `C` inicia a calibração, `K` pausa o olhar para usar o teclado e `Esc` sai da calibração ou fecha a janela atual. Se a câmera ou o MediaPipe não estiver disponível, a janela permanece utilizável pelo teclado.
 
@@ -65,7 +67,7 @@ py -3.11 -m unittest discover -s tests -v
 | Navegação circular para a direita e esquerda | Aprovação |
 | Navegação segura quando não existem opções | Aprovação |
 
-Os testes incluem cálculo das íris, calibração por pontos, seleção por permanência, movimentos da cabeça e ações textuais. Há um teste gráfico com câmera e olhar simulados, desativado por padrão porque abre uma janela. Para executá-lo quando houver ambiente gráfico:
+Os testes incluem cálculo das íris, calibração por pontos, seleção por permanência, movimentos da cabeça e ações textuais. Os testes gráficos com câmera, cabeça e olhar simulados são desativados por padrão porque abrem janelas. Para executá-los quando houver ambiente gráfico:
 
 ```powershell
 $env:LIVREMENTE_TESTAR_INTERFACE="1"
@@ -73,7 +75,18 @@ py -3.11 -m unittest discover -s tests -p test_interface_olhar.py -v
 Remove-Item Env:\LIVREMENTE_TESTAR_INTERFACE
 ```
 
-Uma simulação não comprova precisão em pessoas reais. Em demonstrações reais, registre a iluminação, a câmera, a distância aproximada, o tempo de seleção e eventuais seleções acidentais.
+### Protocolo de teste prático
+
+Uma simulação não comprova precisão em pessoas reais. Antes da apresentação:
+
+1. Com consentimento, posicione a pessoa em frente à câmera, registre o equipamento, a iluminação, a distância aproximada e o tempo de confirmação configurado.
+2. Inicie o modo cabeça e aguarde a calibração neutra. Sem usar as mãos, peça que a pessoa selecione cada uma das três opções cinco vezes, em ordem variada.
+3. Em cada tentativa, registre a opção solicitada, o tempo decorrido entre o pedido e a confirmação, se houve sucesso e quantas seleções não intencionais ocorreram. Anote também as falhas de detecção ou a necessidade de recalibrar.
+4. Calcule a taxa de sucesso (tentativas corretas divididas pelo total), a média de tempo das tentativas bem-sucedidas e o total de seleções acidentais. Registre as condições e limitações; não invente resultados.
+
+O arquivo local de ações registra horário, comando, origem e configurações, mas não mede a intenção, o tempo total da tarefa nem identifica seleções acidentais. Essas informações devem ser anotadas pelo avaliador. O protocolo deve ser adaptado às condições da pessoa, sem forçar movimentos desconfortáveis.
+
+O roteiro da apresentação está em [apresentacao.html](apresentacao.html); abra-o em um navegador e preencha os resultados práticos antes da apresentação.
 
 ## Documentação técnica simplificada
 
@@ -86,7 +99,7 @@ Uma simulação não comprova precisão em pessoas reais. Em demonstrações rea
 - `livremente/acoes.py`: retorna as respostas demonstrativas das opções.
 - `livremente/config.py`: concentra janela, limiares e tempo de ativação.
 
-O modo olhar coleta amostras das duas íris para nove pontos e ajusta um mapeamento linear para a janela. A perda dos olhos ou do rosto interrompe a permanência. No modo cabeça, os movimentos são detectados por deslocamento relativo e uma direção só muda a seleção depois que o usuário retorna à zona neutra.
+O modo olhar coleta amostras das duas íris para nove pontos e ajusta um mapeamento linear para a janela. A perda dos olhos ou do rosto interrompe a permanência. No modo cabeça, são consideradas a posição relativa do nariz e a translação do rosto normalizada pelo tamanho calibrado; uma direção só muda a seleção depois que o usuário retorna à zona neutra.
 
 ## Estrutura do projeto
 

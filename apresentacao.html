@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LivreMente — apresentação do trabalho final</title>
+  <style>
+    :root { color-scheme: light; font-family: "Segoe UI", sans-serif; color: #172f25; }
+    * { box-sizing: border-box; }
+    html { scroll-snap-type: y mandatory; }
+    body { margin: 0; background: #e9f1ec; }
+    section {
+      min-height: 100vh; padding: 8vh 10vw; display: flex;
+      flex-direction: column; justify-content: center; scroll-snap-align: start;
+      border-bottom: 1px solid #c6dbce;
+    }
+    section:nth-child(even) { background: #fff; }
+    h1 { font-size: clamp(3rem, 8vw, 6rem); margin: 0; color: #176f56; }
+    h2 { font-size: clamp(2.2rem, 5vw, 4rem); margin: 0 0 1.5rem; }
+    p, li { font-size: clamp(1.2rem, 2.2vw, 1.7rem); line-height: 1.5; }
+    li { margin-bottom: .65rem; }
+    .tag { color: #176f56; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+    .note { border-left: .35rem solid #176f56; padding-left: 1rem; }
+    nav { position: fixed; right: 1rem; bottom: 1rem; background: white; padding: .6rem; border-radius: .5rem; }
+    nav a { color: #176f56; margin: 0 .25rem; }
+    @media print {
+      html { scroll-snap-type: none; }
+      section { min-height: 100vh; break-after: page; }
+      nav { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <nav aria-label="Navegação dos slides">
+    <a href="#inicio">1</a><a href="#problema">2</a><a href="#solucao">3</a>
+    <a href="#funcionamento">4</a><a href="#demonstracao">5</a>
+    <a href="#testes">6</a><a href="#limites">7</a>
+  </nav>
+
+  <section id="inicio">
+    <p class="tag">Tecnologia assistiva · Visão computacional</p>
+    <h1>LivreMente</h1>
+    <p>Sistema de acessibilidade computacional por movimentos da cabeça</p>
+    <p>Facundo Mederos Sosa · Mirta Fernanda Trindade Rodríguez<br>
+      Tópicos Avançados em Computação — TADS, IFSul</p>
+  </section>
+
+  <section id="problema">
+    <p class="tag">01 · Problema</p>
+    <h2>Interagir sem depender das mãos</h2>
+    <p>Pessoas com limitações motoras podem ter dificuldade para utilizar mouse e teclado,
+      reduzindo sua autonomia na comunicação digital.</p>
+    <p class="note">Objetivo: desenvolver um protótipo acadêmico de controle de interface
+      por movimentos da cabeça.</p>
+  </section>
+
+  <section id="solucao">
+    <p class="tag">02 · Solução</p>
+    <h2>Câmera, rosto e interface acessível</h2>
+    <ul>
+      <li>Câmera convencional captura imagens em tempo real.</li>
+      <li>MediaPipe identifica pontos faciais; o sistema interpreta o deslocamento da cabeça.</li>
+      <li>Botões grandes oferecem comandos; a permanência confirma a seleção.</li>
+      <li>Python, OpenCV, NumPy e Tkinter integram o protótipo.</li>
+    </ul>
+  </section>
+
+  <section id="funcionamento">
+    <p class="tag">03 · Funcionamento</p>
+    <h2>Da posição neutra ao comando</h2>
+    <ol>
+      <li>Manter a cabeça parada para calibrar a posição neutra.</li>
+      <li>Mover a cabeça para navegar e voltar ao centro antes do próximo movimento.</li>
+      <li>Manter o controle selecionado até a confirmação pela barra de progresso.</li>
+    </ol>
+    <p>A perda de rosto ou de sinal cancela a permanência. Teclado e olhar são alternativas.</p>
+  </section>
+
+  <section id="demonstracao">
+    <p class="tag">04 · Demonstração</p>
+    <h2>Três comandos predefinidos</h2>
+    <ul>
+      <li><strong>Preciso de ajuda</strong> — resposta visível na tela.</li>
+      <li><strong>Quero água</strong> — resposta visível na tela.</li>
+      <li><strong>Acender luz</strong> — demonstração; webhook opcional.</li>
+    </ul>
+    <p class="note">As respostas não avisam um cuidador automaticamente; a luz só é
+      controlada com uma integração externa configurada.</p>
+  </section>
+
+  <section id="testes">
+    <p class="tag">05 · Avaliação</p>
+    <h2>Testar e registrar</h2>
+    <ul>
+      <li>Testes automatizados verificam lógica e fluxos com câmera simulada.</li>
+      <li>Testes práticos: medir acertos, tempo de seleção e seleções acidentais.</li>
+      <li>Registrar câmera, iluminação, distância e tempo de confirmação.</li>
+    </ul>
+    <p class="note"><strong>Resultados com pessoas e câmera real: pendentes.</strong>
+      Preencher com as medições realizadas antes da apresentação.</p>
+  </section>
+
+  <section id="limites">
+    <p class="tag">06 · Limitações e próximos passos</p>
+    <h2>Protótipo acadêmico</h2>
+    <ul>
+      <li>O desempenho depende da pessoa, da câmera e do ambiente.</li>
+      <li>O controle pelo olhar é adicional e experimental.</li>
+      <li>São necessários testes práticos antes de concluir sobre a precisão.</li>
+      <li>O sistema não substitui tecnologia assistiva profissional nem deve ser o único meio de pedir ajuda.</li>
+    </ul>
+  </section>
+</body>
+</html>

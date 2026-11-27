@@ -15,7 +15,9 @@ class ColetorCalibracao:
         self._amostras.append(posicao)
         if len(self._amostras) < self.quantidade:
             return None
-        eixo_x = sum(amostra[0] for amostra in self._amostras) / self.quantidade
-        eixo_y = sum(amostra[1] for amostra in self._amostras) / self.quantidade
+        posicao_media = tuple(
+            round(sum(eixo) / self.quantidade, 6)
+            for eixo in zip(*self._amostras)
+        )
         self._amostras = []
-        return round(eixo_x, 6), round(eixo_y, 6)
+        return posicao_media

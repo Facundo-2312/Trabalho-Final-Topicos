@@ -20,7 +20,7 @@ from livremente.config import (
     NOME_APLICACAO,
     TEMPO_ATIVACAO_MS,
 )
-from livremente.navegacao import indice_seguinte, interpretar_movimento
+from livremente.navegacao import deslocamento_cabeca, indice_seguinte, interpretar_movimento
 from livremente.olhar import MapeadorOlhar, PermanenciaOlhar
 
 
@@ -63,7 +63,7 @@ def iniciar_interface():
     botoes = []
     fps_medicoes = []
     ultimo_tempo = None
-    modo = "olhar"
+    modo = "cabeça"
     mapeador = MapeadorOlhar()
     permanencia = PermanenciaOlhar()
     alvos_olhar = []
@@ -80,6 +80,7 @@ def iniciar_interface():
     estado_sistema = tk.StringVar(value="SISTEMA INICIALIZANDO")
     estado_rosto = tk.StringVar(value="Aguardando câmera")
     texto_calibracao = tk.StringVar(value="Neutro não calibrado")
+    texto_movimento = tk.StringVar(value="Movimento: aguardando calibração")
     texto_fps = tk.StringVar(value="-- FPS")
     progresso = tk.DoubleVar(value=0)
     tempo_confirmacao = tk.IntVar(value=TEMPO_ATIVACAO_MS)
@@ -202,22 +203,18 @@ def iniciar_interface():
 
     def iniciar_ativacao(botao, comando=None):
         nonlocal temporizador_id, instante_inicio
-        if modo == "olhar":
+        if modo != "cabeça" or posicao_central is None:
             return
         cancelar_ativacao()
         instante_inicio = int(janela.tk.call("clock", "milliseconds"))
-        mensagem.set(f"{comando} - mantenha a posição para confirmar")
+        mensagem.set(f"{botao.cget('text')} - mantenha a posição para confirmar")
         temporizador_id = janela.after(
             tempo_confirmacao.get(),
             lambda: ativar_se_em_foco(botao, comando),
         )
         atualizar_progresso(botao)
 
-    def ligar_ativacao_por_foco(botao, comando=None):
-        botao.bind(
-            "<FocusIn>",
-            lambda evento, b=botao, c=comando: iniciar_ativacao(b, c),
-        )
+    def ligar_ativacao_por_foco(botao):
         botao.bind("<FocusOut>", lambda evento: cancelar_ativacao())
 
     def solicitar_calibracao():
@@ -262,8 +259,10 @@ def iniciar_interface():
             desenhar_calibracao()
             texto_calibracao.set("Calibrando olhar")
             return
+        cancelar_ativacao()
         posicao_central = None
         calibrador.resetar()
+        texto_movimento.set("Movimento: aguardando calibração")
         texto_calibracao.set("Calibrando: mantenha a cabeça neutra")
         mensagem.set("Calibração em andamento - não movimente a cabeça.")
 
@@ -408,6 +407,8 @@ def iniciar_interface():
         destacar_alvo(None)
         modo = "cabeça" if modo == "olhar" else "olhar"
         botao_modo.configure(text=f"Modo: {modo}")
+        if modo == "olhar":
+            texto_movimento.set("Movimento: modo olhar")
         solicitar_calibracao()
 
     def usar_teclado():
@@ -415,6 +416,7 @@ def iniciar_interface():
         cancelar_ativacao()
         modo = "olhar"
         botao_modo.configure(text="Modo: olhar")
+        texto_movimento.set("Movimento: modo teclado")
         calibracao_olhar = None
         geometria_calibrada = None
         permanencia.resetar()
@@ -458,6 +460,20 @@ def iniciar_interface():
         if movimento_armado:
             movimento_armado = False
             mover_selecao(direcao)
+            janela.after_idle(iniciar_permanencia_cabeca)
+
+    def iniciar_permanencia_cabeca():
+        if modo != "cabeça" or posicao_central is None or camera is None:
+            return
+        foco = janela.focus_get()
+        candidatos = alvos_modal if modal_configuracoes is not None else alvos_olhar
+        if foco not in candidatos:
+            return
+        if foco in botoes:
+            comando = opcoes[botoes.index(foco)][1]
+            iniciar_ativacao(foco, lambda: ativar_acao(comando, "dwell"))
+        else:
+            iniciar_ativacao(foco)
 
     def entrar_em_modo_teclado(erro):
         nonlocal camera, detector, imagem_tk, ciclo_camera_id
@@ -479,6 +495,7 @@ def iniciar_interface():
         ciclo_camera_id = None
         estado_sistema.set("MODO TECLADO")
         estado_rosto.set("Câmera indisponível")
+        texto_movimento.set("Movimento: câmera indisponível")
         vista_camera.configure(
             image="",
             text=f"Câmera indisponível\n{erro}\nUse as setas e Enter.",
@@ -518,8 +535,11 @@ def iniciar_interface():
                 )
                 return
             estado_rosto.set("Aguardando sinal da câmera")
+            texto_movimento.set("Movimento: sem sinal da câmera")
             estado_sistema.set("CONECTANDO")
             cancelar_ativacao()
+            if modo == "cabeça" and posicao_central is None:
+                calibrador.resetar()
             permanencia.interromper()
             destacar_alvo(None)
             if modo == "olhar" and calibracao_olhar is not None:
@@ -532,8 +552,11 @@ def iniciar_interface():
         pontos = detector.detectar_pontos(rgb)
         if pontos is None:
             estado_rosto.set("Rosto não detectado")
+            texto_movimento.set("Movimento: rosto não detectado")
             estado_sistema.set("AJUSTE A CÂMERA")
             cancelar_ativacao()
+            if modo == "cabeça" and posicao_central is None:
+                calibrador.resetar()
         else:
             estado_rosto.set("Rosto detectado")
             estado_sistema.set("SISTEMA ATIVO")
@@ -548,6 +571,9 @@ def iniciar_interface():
             posicao = detector.posicao_cabeca(pontos)
             if posicao is None:
                 cancelar_ativacao()
+                texto_movimento.set("Movimento: posição indisponível")
+                if posicao_central is None:
+                    calibrador.resetar()
             elif posicao_central is None:
                 posicao_central = calibrador.adicionar(posicao)
                 if posicao_central is not None:
@@ -555,8 +581,11 @@ def iniciar_interface():
                     mensagem.set("Calibração concluída. Agora você pode navegar.")
                     tratar_movimento(None)
             else:
-                deslocamento_x = posicao[0] - posicao_central[0]
-                deslocamento_y = posicao[1] - posicao_central[1]
+                deslocamento_x, deslocamento_y = deslocamento_cabeca(posicao, posicao_central)
+                texto_movimento.set(
+                    f"Movimento: X {deslocamento_x:+.2f}  Y {deslocamento_y:+.2f}"
+                    f"  |  Limiar: {sensibilidade.get():.2f}"
+                )
                 if max(abs(deslocamento_x), abs(deslocamento_y)) < LIMIAR_ZONA_NEUTRA:
                     tratar_movimento(None)
                 else:
@@ -694,7 +723,7 @@ def iniciar_interface():
     ligar_ativacao_por_foco(botao_configuracoes)
     alvos_olhar.append(botao_configuracoes)
     botao_modo = tk.Button(
-        cabecalho, text="Modo: olhar", command=alternar_modo,
+        cabecalho, text="Modo: cabeça", command=alternar_modo,
         font=("Segoe UI", 10, "bold"), fg=TEXTO, bg=SUPERFICIE,
         relief="flat", padx=14, pady=7,
         highlightbackground=BORDA, highlightcolor=VERDE,
@@ -737,6 +766,10 @@ def iniciar_interface():
         barra_status, textvariable=texto_calibracao,
         font=("Segoe UI", 9), fg=SECUNDARIO, bg=SUPERFICIE,
     ).pack(side="right")
+    tk.Label(
+        painel_video, textvariable=texto_movimento,
+        font=("Segoe UI", 9), fg=SECUNDARIO, bg=SUPERFICIE,
+    ).pack(anchor="w", padx=18, pady=(0, 10))
 
     painel_acoes = tk.Frame(
         conteudo, bg=SUPERFICIE,
@@ -765,9 +798,7 @@ def iniciar_interface():
             command=lambda c=comando: ativar_acao(c, "botao"),
         )
         botao.pack(fill="x", padx=20, pady=6)
-        ligar_ativacao_por_foco(
-            botao, lambda c=comando: ativar_acao(c, "dwell")
-        )
+        ligar_ativacao_por_foco(botao)
         botoes.append(botao)
         alvos_olhar.append(botao)
 
@@ -861,7 +892,8 @@ def iniciar_interface():
             entrar_em_modo_teclado(erro)
             return
         estado_sistema.set("SISTEMA ATIVO")
-        janela.after(500, solicitar_calibracao)
+        if modo == "cabeça":
+            solicitar_calibracao()
         ciclo_camera_id = janela.after(0, atualizar_camera)
 
     janela.after(100, iniciar_dispositivos)

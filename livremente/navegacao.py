@@ -1,6 +1,15 @@
 """Converte deslocamentos faciais em direções de navegação."""
 
 
+def deslocamento_cabeca(posicao, centro):
+	"""Combina rotação facial e translação em relação ao rosto calibrado."""
+	rotacao = (posicao[0] - centro[0], posicao[1] - centro[1])
+	translacao = ((posicao[2] - centro[2]) / centro[4],
+	              (posicao[3] - centro[3]) / centro[5])
+	return tuple(max((giro, movimento), key=abs)
+	             for giro, movimento in zip(rotacao, translacao))
+
+
 def interpretar_movimento(deslocamento_x, deslocamento_y, limiar=0.16):
 	"""Retorna a direção dominante ou None se a cabeça estiver centralizada."""
 	if max(abs(deslocamento_x), abs(deslocamento_y)) < limiar:

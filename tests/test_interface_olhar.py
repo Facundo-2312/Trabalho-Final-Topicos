@@ -17,11 +17,134 @@ def widgets(parent):
         yield from widgets(child)
 
 
+def iniciar_modo_olhar(root):
+    estados = [
+        root.getvar(widget.cget("textvariable"))
+        for widget in widgets(root)
+        if isinstance(widget, tk.Label) and widget.cget("textvariable")
+    ]
+    if "SISTEMA ATIVO" not in estados:
+        root.after(100, lambda: iniciar_modo_olhar(root))
+        return
+    next(
+        widget for widget in widgets(root)
+        if isinstance(widget, tk.Button) and widget.cget("text") == "Modo: cabeça"
+    ).invoke()
+
+
 @unittest.skipUnless(
     os.environ.get("LIVREMENTE_TESTAR_INTERFACE") == "1",
     "Defina LIVREMENTE_TESTAR_INTERFACE=1 para abrir a interface simulada.",
 )
 class InterfaceOlharTests(unittest.TestCase):
+    def test_cabeca_calibra_navega_e_interrompe_permanencia_sem_rosto(self):
+        try:
+            root = tk.Tk()
+        except tk.TclError as erro:
+            self.skipTest(f"Tk indisponível: {erro}")
+
+        estado = {"posicao": (0.0, 0.0), "rosto": True}
+
+        class Camera:
+            cv2 = cv2
+
+            def ler(self):
+                return True, np.zeros((24, 32, 3), dtype=np.uint8)
+
+            def fechar(self):
+                pass
+
+        class Detector:
+            def detectar_pontos(self, imagem):
+                return [True] if estado["rosto"] else None
+
+            def posicao_cabeca(self, pontos):
+                x, y = estado["posicao"]
+                return (0.0, 0.0, 0.5 + x * 0.4, 0.5 + y * 0.5, 0.4, 0.5)
+
+            def fechar(self):
+                pass
+
+        def respostas():
+            return [
+                root.getvar(widget.cget("textvariable"))
+                for widget in widgets(root)
+                if isinstance(widget, tk.Label) and widget.cget("textvariable")
+            ]
+
+        def preparar():
+            estado["modo_cabeca"] = any(
+                isinstance(widget, tk.Button) and widget.cget("text") == "Modo: cabeça"
+                for widget in widgets(root)
+            )
+            root.focus_force()
+            primeiro = next(
+                widget for widget in widgets(root)
+                if isinstance(widget, tk.Button) and widget.cget("text") == "Preciso de ajuda"
+            )
+            primeiro.focus_set()
+            root.after(100, aguardar_calibracao)
+
+        def aguardar_calibracao():
+            if "Posição neutra calibrada" not in respostas():
+                root.after(100, aguardar_calibracao)
+                return
+            root.after(1000, iniciar_movimento)
+
+        def iniciar_movimento():
+            estado["sem_ativacao_inicial"] = not os.path.exists(registro)
+            estado["posicao"] = (0.3, 0.0)
+            root.after(300, perder_rosto)
+
+        def perder_rosto():
+            estado["rosto"] = False
+            root.after(1000, retomar)
+
+        def retomar():
+            estado["cancelou"] = not os.path.exists(registro)
+            estado["rosto"] = True
+            estado["posicao"] = (0.0, 0.0)
+            root.after(200, voltar)
+
+        def voltar():
+            estado["posicao"] = (-0.3, 0.0)
+            root.after(150, centralizar)
+
+        def centralizar():
+            estado["posicao"] = (0.0, 0.0)
+            root.after(150, avancar)
+
+        def avancar():
+            estado["posicao"] = (0.3, 0.0)
+            root.after(1200, finalizar)
+
+        def finalizar():
+            estado["agua"] = "Pedido de água registrado." in respostas()
+            root.after_cancel(tempo_limite)
+            next(
+                widget for widget in widgets(root)
+                if isinstance(widget, tk.Button) and widget.cget("text") == "Sair"
+            ).invoke()
+
+        with tempfile.TemporaryDirectory() as pasta:
+            perfil = os.path.join(pasta, ".livremente")
+            os.makedirs(perfil)
+            with open(os.path.join(perfil, "perfil.json"), "w", encoding="utf-8") as arquivo:
+                arquivo.write('{"tempo_confirmacao_ms": 800}')
+            registro = os.path.join(perfil, "registro_testes.csv")
+            with patch.object(interface.tk, "Tk", return_value=root), \
+                 patch("livremente.camera.CapturaCamera", Camera), \
+                 patch("livremente.deteccao_facial.DetectorFacial", Detector), \
+                 patch.object(interface.os.path, "expanduser", return_value=pasta):
+                tempo_limite = root.after(10000, root.destroy)
+                root.after(300, preparar)
+                interface.iniciar_interface()
+
+        self.assertTrue(estado.get("modo_cabeca"), estado)
+        self.assertTrue(estado.get("sem_ativacao_inicial"), estado)
+        self.assertTrue(estado.get("cancelou"), estado)
+        self.assertTrue(estado.get("agua"), estado)
+
     def test_calibracao_pode_ser_saltada_para_usar_o_teclado(self):
         try:
             root = tk.Tk()
@@ -42,6 +165,9 @@ class InterfaceOlharTests(unittest.TestCase):
         class Detector:
             def detectar_pontos(self, imagem):
                 return [True]
+
+            def posicao_cabeca(self, pontos):
+                return (0.0, 0.0, 0.5, 0.5, 0.4, 0.5)
 
             def posicao_olhos(self, pontos):
                 return None
@@ -76,7 +202,10 @@ class InterfaceOlharTests(unittest.TestCase):
             ]
             estado["painel_restaurado"] = not calibracao and bool(acoes)
             root.after_cancel(tempo_limite)
-            root.destroy()
+            next(
+                widget for widget in widgets(root)
+                if isinstance(widget, tk.Button) and widget.cget("text") == "Sair"
+            ).invoke()
 
         with tempfile.TemporaryDirectory() as pasta:
             with patch.object(interface.tk, "Tk", return_value=root), \
@@ -84,6 +213,7 @@ class InterfaceOlharTests(unittest.TestCase):
                  patch("livremente.deteccao_facial.DetectorFacial", Detector), \
                  patch.object(interface.os.path, "expanduser", return_value=pasta):
                 tempo_limite = root.after(5000, root.destroy)
+                root.after(100, lambda: iniciar_modo_olhar(root))
                 root.after(800, verificar_calibracao)
                 interface.iniciar_interface()
 
@@ -194,10 +324,14 @@ class InterfaceOlharTests(unittest.TestCase):
 
             def fechar(self):
                 estado["encerrou"] = True
+                root.after_cancel(tempo_limite)
 
         class Detector:
             def detectar_pontos(self, imagem):
                 return [True]
+
+            def posicao_cabeca(self, pontos):
+                return (0.0, 0.0, 0.5, 0.5, 0.4, 0.5)
 
             def posicao_olhos(self, pontos):
                 elementos = list(widgets(root))
@@ -241,13 +375,14 @@ class InterfaceOlharTests(unittest.TestCase):
             def fechar(self):
                 pass
 
-        root.after(30000, lambda: root.destroy())
+        tempo_limite = root.after(30000, lambda: root.destroy())
         with tempfile.TemporaryDirectory() as pasta:
             with patch.object(interface.tk, "Tk", return_value=root), \
                  patch.object(interface, "time", SimpleNamespace(monotonic=relogio)), \
                  patch("livremente.camera.CapturaCamera", Camera), \
                  patch("livremente.deteccao_facial.DetectorFacial", Detector), \
                  patch.object(interface.os.path, "expanduser", return_value=pasta):
+                root.after(100, lambda: iniciar_modo_olhar(root))
                 interface.iniciar_interface()
             registro = os.path.join(pasta, ".livremente", "registro_testes.csv")
             self.assertTrue(os.path.exists(registro), f"A ação não foi registrada: {estado}")
@@ -256,7 +391,7 @@ class InterfaceOlharTests(unittest.TestCase):
         self.assertTrue(estado["ajustou"], "O olhar não ajustou o tempo.")
         self.assertTrue(estado["guardou"], "O olhar não fechou as configurações.")
         self.assertTrue(estado["agua"], "O olhar não ativou Quero água.")
-        self.assertTrue(estado["encerrou"], "O olhar não encerrou a aplicação.")
+        self.assertTrue(estado["encerrou"], f"O olhar não encerrou a aplicação: {estado}")
 
 
 if __name__ == "__main__":

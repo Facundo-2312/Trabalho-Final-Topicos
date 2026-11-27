@@ -1,4 +1,4 @@
-"""Detecção facial e posição normalizada do nariz com MediaPipe."""
+"""Detecção facial e medições da cabeça com MediaPipe."""
 
 
 class DetectorFacial:
@@ -32,12 +32,15 @@ class DetectorFacial:
 		menton = puntos[152]
 		ancho = abs(cara_derecha.x - cara_izquierda.x)
 		alto = abs(menton.y - frente.y)
-		if ancho == 0 or alto == 0:
+		if ancho < 0.005 or alto < 0.005:
 			return None
 
 		centro_x = (cara_izquierda.x + cara_derecha.x) / 2
 		centro_y = (frente.y + menton.y) / 2
-		return (nariz.x - centro_x) / ancho, (nariz.y - centro_y) / alto
+		return (
+			(nariz.x - centro_x) / ancho, (nariz.y - centro_y) / alto,
+			centro_x, centro_y, ancho, alto,
+		)
 
 	@staticmethod
 	def posicao_olhos(pontos):
