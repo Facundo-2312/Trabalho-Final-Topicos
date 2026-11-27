@@ -39,7 +39,7 @@ A aplicação inicia no modo **olhar** e abre a câmera automaticamente. Mantenh
 
 Para mudar ao modo anterior, selecione **Modo: olhar**. No modo cabeça, calibre a posição neutra, mova a cabeça e retorne ao centro para avançar ou retroceder. O botão de modo também permite voltar ao controle pelo olhar. A calibração do olhar é refeita ao voltar ao modo ou alterar a posição ou o tamanho da janela.
 
-As setas navegam entre as opções, `Enter` ou `Espaço` confirmam imediatamente, `C` inicia a calibração, `K` interrompe a calibração do olhar e permite usar o teclado, e `Esc` fecha a aplicação. Se a câmera ou o MediaPipe não estiver disponível, use o teclado.
+As setas navegam por todos os controles; quando o foco estiver em um ajuste, elas alteram seu valor. `Enter` ou `Espaço` ativam o controle focado. `S` abre as configurações, `M` alterna entre olhar e cabeça, `C` inicia a calibração, `K` pausa o olhar para usar o teclado e `Esc` sai da calibração ou fecha a janela atual. Se a câmera ou o MediaPipe não estiver disponível, a janela permanece utilizável pelo teclado.
 
 Para melhores resultados, posicione-se de frente para a câmera, mantenha a cabeça e a janela estáveis, use iluminação uniforme e mantenha os olhos visíveis. O rastreamento por webcam é experimental: reflexos, óculos, oclusão, iluminação, distância e movimento da cabeça podem reduzir a precisão. É necessário testar a calibração e as seleções com cada pessoa e equipamento; não use o protótipo como único meio de pedir ajuda.
 

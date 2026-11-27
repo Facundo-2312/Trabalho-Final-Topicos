@@ -1,5 +1,7 @@
 import unittest
 import os
+from unittest.mock import patch
+from urllib.error import URLError
 
 from livremente.acoes import executar_acao
 
@@ -25,6 +27,14 @@ class ExecutarAcaoTests(unittest.TestCase):
             executar_acao("Acender luz"),
             "Comando registrado (modo de demonstração).",
         )
+
+    def test_falha_do_webhook_informa_que_a_luz_nao_foi_acionada(self):
+        with patch.dict(os.environ, {"LIVEMENTE_LUZ_WEBHOOK": "http://localhost/luz"}):
+            with patch("livremente.acoes.urlopen", side_effect=URLError("offline")):
+                self.assertEqual(
+                    executar_acao("Acender luz"),
+                    "Não foi possível comunicar com o dispositivo de iluminação.",
+                )
 
 
 if __name__ == "__main__":

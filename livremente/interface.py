@@ -56,6 +56,7 @@ def iniciar_interface():
     temporizador_id = None
     temporizador_progresso_id = None
     instante_inicio = None
+    falhas_leitura_camera = 0
     movimento_armado = True
     posicao_central = None
     calibrador = ColetorCalibracao()
@@ -85,9 +86,12 @@ def iniciar_interface():
     sensibilidade = tk.DoubleVar(value=LIMIAR_MOVIMENTO)
 
     perfil_padrao = os.path.join(os.path.expanduser("~"), ".livremente")
-    os.makedirs(perfil_padrao, exist_ok=True)
     arquivo_perfil = os.path.join(perfil_padrao, "perfil.json")
     arquivo_testes = os.path.join(perfil_padrao, "registro_testes.csv")
+    try:
+        os.makedirs(perfil_padrao, exist_ok=True)
+    except OSError as erro:
+        mensagem.set(f"Armazenamento indisponível: {erro}")
 
     def carregar_perfil():
         if not os.path.exists(arquivo_perfil):
@@ -95,16 +99,24 @@ def iniciar_interface():
         try:
             with open(arquivo_perfil, "r", encoding="utf-8") as arquivo:
                 perfil = json.load(arquivo)
-            tempo_confirmacao.set(
-                max(800, min(5000, int(perfil.get("tempo_confirmacao_ms", TEMPO_ATIVACAO_MS))))
+            tempo = max(
+                800,
+                min(5000, int(perfil.get("tempo_confirmacao_ms", TEMPO_ATIVACAO_MS))),
             )
-            sensibilidade.set(
-                max(0.08, min(0.30, float(perfil.get("sensibilidade", LIMIAR_MOVIMENTO))))
+            limiar = max(
+                0.08,
+                min(0.30, float(perfil.get("sensibilidade", LIMIAR_MOVIMENTO))),
             )
-        except (OSError, ValueError, json.JSONDecodeError):
-            pass
+        except (OSError, TypeError, ValueError, AttributeError) as erro:
+            mensagem.set(f"Preferências inválidas; usando valores padrão: {erro}")
+            return
+        tempo_confirmacao.set(tempo)
+        sensibilidade.set(limiar)
 
     def salvar_perfil():
+        if not os.path.isdir(perfil_padrao):
+            mensagem.set("Não foi possível guardar: pasta de preferências indisponível.")
+            return
         perfil = {
             "tempo_confirmacao_ms": tempo_confirmacao.get(),
             "sensibilidade": sensibilidade.get(),
@@ -134,8 +146,9 @@ def iniciar_interface():
                         "tempo_confirmacao_ms", "sensibilidade",
                     ])
                 escritor.writerow(linha)
-        except OSError:
-            pass
+            return None
+        except OSError as erro:
+            return erro
 
     def cancelar_ativacao():
         nonlocal temporizador_id, temporizador_progresso_id
@@ -162,8 +175,11 @@ def iniciar_interface():
     def ativar_acao(comando, origem="dwell"):
         cancelar_ativacao()
         resposta = executar_acao(comando)
-        mensagem.set(resposta)
-        registrar_teste(comando, origem)
+        erro_registro = registrar_teste(comando, origem)
+        if erro_registro is None:
+            mensagem.set(resposta)
+        else:
+            mensagem.set(f"{resposta} Aviso: não foi possível registrar a ação ({erro_registro}).")
 
     def atualizar_progresso(botao):
         nonlocal temporizador_progresso_id
@@ -179,9 +195,12 @@ def iniciar_interface():
         nonlocal temporizador_id
         temporizador_id = None
         if janela.focus_get() is botao:
-            ativar_acao(comando)
+            if comando is None:
+                botao.invoke()
+            else:
+                comando()
 
-    def iniciar_ativacao(botao, comando):
+    def iniciar_ativacao(botao, comando=None):
         nonlocal temporizador_id, instante_inicio
         if modo == "olhar":
             return
@@ -193,6 +212,13 @@ def iniciar_interface():
             lambda: ativar_se_em_foco(botao, comando),
         )
         atualizar_progresso(botao)
+
+    def ligar_ativacao_por_foco(botao, comando=None):
+        botao.bind(
+            "<FocusIn>",
+            lambda evento, b=botao, c=comando: iniciar_ativacao(b, c),
+        )
+        botao.bind("<FocusOut>", lambda evento: cancelar_ativacao())
 
     def solicitar_calibracao():
         nonlocal posicao_central, calibracao_olhar, tela_calibracao
@@ -218,7 +244,21 @@ def iniciar_interface():
                           for x in (0.14, 0.50, 0.86)],
                 "indice": 0, "inicio": time.monotonic(),
                 "amostras": [], "olhos": [],
+                "botao_teclado": tk.Button(
+                    tela_calibracao,
+                    text="Usar teclado",
+                    command=usar_teclado,
+                    font=("Segoe UI", 12, "bold"),
+                    fg="white",
+                    bg=VERDE,
+                    activebackground="#105B48",
+                    relief="flat",
+                    padx=24,
+                    pady=10,
+                    takefocus=True,
+                ),
             }
+            calibracao_olhar["botao_teclado"].focus_set()
             desenhar_calibracao()
             texto_calibracao.set("Calibrando olhar")
             return
@@ -241,7 +281,16 @@ def iniciar_interface():
         )
         tela_calibracao.create_text(
             largura / 2, 65, fill="#C5E5D8", font=("Segoe UI", 10),
-            text=aviso or "Aguarde a mudança do ponto. K usa o teclado; Esc encerra.",
+            text=aviso or "Aguarde a mudança do ponto; pode levar alguns segundos.",
+        )
+        tela_calibracao.create_text(
+            largura / 2, altura - 78, fill="#C5E5D8", font=("Segoe UI", 11),
+            text="A calibração pode ser interrompida a qualquer momento com K ou Esc.",
+        )
+        tela_calibracao.create_window(
+            largura / 2,
+            altura - 34,
+            window=calibracao_olhar["botao_teclado"],
         )
         px, py = x * largura, y * altura
         tela_calibracao.create_oval(px - 22, py - 22, px + 22, py + 22,
@@ -351,6 +400,9 @@ def iniciar_interface():
 
     def alternar_modo():
         nonlocal modo
+        if camera is None or detector is None:
+            mensagem.set("Câmera indisponível. Continue usando o teclado.")
+            return
         cancelar_ativacao()
         permanencia.resetar()
         destacar_alvo(None)
@@ -377,12 +429,25 @@ def iniciar_interface():
         return "break"
 
     def mover_selecao(direcao):
-        foco = janela.focus_get()
-        indice = botoes.index(foco) if foco in botoes else -1
-        proximo = indice_seguinte(indice, len(botoes), direcao)
-        if proximo is None:
+        if calibracao_olhar is not None:
+            calibracao_olhar["botao_teclado"].focus_set()
             return "break"
-        botoes[proximo].focus_set()
+        foco = janela.focus_get()
+        if isinstance(foco, tk.Scale):
+            incremento = float(foco.cget("resolution"))
+            minimo = min(float(foco.cget("from")), float(foco.cget("to")))
+            maximo = max(float(foco.cget("from")), float(foco.cget("to")))
+            ajuste = incremento if direcao in ("direita", "baixo") else -incremento
+            foco.set(max(minimo, min(maximo, float(foco.get()) + ajuste)))
+            return "break"
+        candidatos = alvos_modal if modal_configuracoes is not None else alvos_olhar
+        indice = candidatos.index(foco) if foco in candidatos else -1
+        if indice < 0:
+            proximo = 0 if direcao in ("direita", "baixo") else len(candidatos) - 1
+        else:
+            proximo = indice_seguinte(indice, len(candidatos), direcao)
+        if proximo is not None:
+            candidatos[proximo].focus_set()
         return "break"
 
     def tratar_movimento(direcao):
@@ -394,8 +459,43 @@ def iniciar_interface():
             movimento_armado = False
             mover_selecao(direcao)
 
+    def entrar_em_modo_teclado(erro):
+        nonlocal camera, detector, imagem_tk, ciclo_camera_id
+        nonlocal calibracao_olhar, tela_calibracao
+        cancelar_ativacao()
+        permanencia.interromper()
+        destacar_alvo(None)
+        if tela_calibracao is not None:
+            tela_calibracao.destroy()
+            tela_calibracao = None
+        calibracao_olhar = None
+        if detector is not None:
+            detector.fechar()
+        if camera is not None:
+            camera.fechar()
+        detector = None
+        camera = None
+        imagem_tk = None
+        ciclo_camera_id = None
+        estado_sistema.set("MODO TECLADO")
+        estado_rosto.set("Câmera indisponível")
+        vista_camera.configure(
+            image="",
+            text=f"Câmera indisponível\n{erro}\nUse as setas e Enter.",
+        )
+        mensagem.set("A câmera parou. Continue pelo teclado; reinicie o app para tentar novamente.")
+
     def atualizar_camera():
+        if camera is None or detector is None:
+            return
+        try:
+            processar_fotograma()
+        except (OSError, RuntimeError, ValueError, camera.cv2.error) as erro:
+            entrar_em_modo_teclado(erro)
+
+    def processar_fotograma():
         nonlocal imagem_tk, ciclo_camera_id, posicao_central, ultimo_tempo
+        nonlocal falhas_leitura_camera
         if camera is None or detector is None:
             return
 
@@ -411,6 +511,12 @@ def iniciar_interface():
         ultimo_tempo = agora
 
         if not sucesso:
+            falhas_leitura_camera += 1
+            if falhas_leitura_camera >= 20:
+                entrar_em_modo_teclado(
+                    RuntimeError("Não foi possível recuperar o sinal da câmera.")
+                )
+                return
             estado_rosto.set("Aguardando sinal da câmera")
             estado_sistema.set("CONECTANDO")
             cancelar_ativacao()
@@ -421,6 +527,7 @@ def iniciar_interface():
             ciclo_camera_id = janela.after(100, atualizar_camera)
             return
 
+        falhas_leitura_camera = 0
         rgb = camera.cv2.cvtColor(fotograma, camera.cv2.COLOR_BGR2RGB)
         pontos = detector.detectar_pontos(rgb)
         if pontos is None:
@@ -467,8 +574,20 @@ def iniciar_interface():
 
     def ativar_foco():
         foco = janela.focus_get()
-        if foco in botoes:
+        if (calibracao_olhar is not None
+                and foco is calibracao_olhar["botao_teclado"]):
+            foco.invoke()
+        elif foco in botoes:
             ativar_acao(opcoes[botoes.index(foco)][1], "teclado")
+        elif foco in alvos_modal or foco in alvos_olhar:
+            foco.invoke()
+        return "break"
+
+    def tratar_escape():
+        if calibracao_olhar is not None:
+            usar_teclado()
+            return "break"
+        encerrar()
         return "break"
 
     def abrir_configuracoes():
@@ -497,9 +616,11 @@ def iniciar_interface():
             botao = tk.Button(
                 pai, text=texto, command=comando, font=("Segoe UI", 10, "bold"),
                 fg=TEXTO, bg=VERDE_CLARO, relief="flat", padx=12, pady=5,
-                highlightbackground=BORDA, highlightthickness=2,
+                highlightbackground=BORDA, highlightcolor=VERDE,
+                highlightthickness=2, takefocus=True,
             )
             alvos_modal.append(botao)
+            ligar_ativacao_por_foco(botao)
             return botao
 
         tk.Label(
@@ -540,6 +661,8 @@ def iniciar_interface():
         botao_modal(linha_botoes, "Cancelar", fechar_modal).pack(side="left")
         botao_modal(linha_botoes, "Guardar", lambda: (salvar_perfil(), fechar_modal())).pack(side="right")
         modal.protocol("WM_DELETE_WINDOW", fechar_modal)
+        modal.bind("<Escape>", lambda evento: (fechar_modal(), "break")[1])
+        alvos_modal[0].focus_set()
 
     carregar_perfil()
 
@@ -564,17 +687,21 @@ def iniciar_interface():
         cabecalho, text="Configurações", command=abrir_configuracoes,
         font=("Segoe UI", 10, "bold"), fg=TEXTO, bg=SUPERFICIE,
         activebackground=VERDE_CLARO, relief="flat", padx=14, pady=7,
-        highlightbackground=BORDA, highlightthickness=2,
+        highlightbackground=BORDA, highlightcolor=VERDE,
+        highlightthickness=2, takefocus=True,
     )
     botao_configuracoes.pack(side="right")
+    ligar_ativacao_por_foco(botao_configuracoes)
     alvos_olhar.append(botao_configuracoes)
     botao_modo = tk.Button(
         cabecalho, text="Modo: olhar", command=alternar_modo,
         font=("Segoe UI", 10, "bold"), fg=TEXTO, bg=SUPERFICIE,
         relief="flat", padx=14, pady=7,
-        highlightbackground=BORDA, highlightthickness=2,
+        highlightbackground=BORDA, highlightcolor=VERDE,
+        highlightthickness=2, takefocus=True,
     )
     botao_modo.pack(side="right", padx=8)
+    ligar_ativacao_por_foco(botao_modo)
     alvos_olhar.append(botao_modo)
 
     conteudo = tk.Frame(janela, bg=FUNDO)
@@ -638,8 +765,9 @@ def iniciar_interface():
             command=lambda c=comando: ativar_acao(c, "botao"),
         )
         botao.pack(fill="x", padx=20, pady=6)
-        botao.bind("<FocusIn>", lambda evento, b=botao, c=comando: iniciar_ativacao(b, c))
-        botao.bind("<FocusOut>", lambda evento: cancelar_ativacao())
+        ligar_ativacao_por_foco(
+            botao, lambda c=comando: ativar_acao(c, "dwell")
+        )
         botoes.append(botao)
         alvos_olhar.append(botao)
 
@@ -665,9 +793,11 @@ def iniciar_interface():
         rodape, text="Calibrar", command=solicitar_calibracao,
         font=("Segoe UI", 10, "bold"), fg="white", bg=VERDE,
         activebackground="#105B48", activeforeground="white",
-        relief="flat", padx=16, pady=8, highlightbackground=BORDA, highlightthickness=2,
+        relief="flat", padx=16, pady=8, highlightbackground=BORDA,
+        highlightcolor=VERDE, highlightthickness=2, takefocus=True,
     )
     botao_calibrar.pack(side="left")
+    ligar_ativacao_por_foco(botao_calibrar)
     alvos_olhar.append(botao_calibrar)
     tk.Label(
         rodape, textvariable=estado_sistema,
@@ -675,15 +805,21 @@ def iniciar_interface():
         padx=10, pady=6,
     ).pack(side="left", padx=10)
     tk.Label(
-        rodape, text="Setas navegar  ·  Enter confirmar  ·  C calibrar  ·  K teclado  ·  Esc sair",
+        rodape,
+        text=(
+            "Setas navegar/ajustar  ·  Enter confirmar  ·  S ajustes  ·  "
+            "M modo  ·  C calibrar  ·  K teclado  ·  Esc voltar/sair"
+        ),
         font=("Segoe UI", 9), fg=SECUNDARIO, bg=FUNDO,
     ).pack(side="left", padx=8)
     botao_sair = tk.Button(
         rodape, text="Sair", command=encerrar,
         font=("Segoe UI", 9, "bold"), fg=TEXTO, bg=BORDA,
-        relief="flat", padx=14, pady=8, highlightbackground=BORDA, highlightthickness=2,
+        relief="flat", padx=14, pady=8, highlightbackground=BORDA,
+        highlightcolor=VERDE, highlightthickness=2, takefocus=True,
     )
     botao_sair.pack(side="right")
+    ligar_ativacao_por_foco(botao_sair)
     alvos_olhar.append(botao_sair)
 
     atalhos = (
@@ -693,8 +829,14 @@ def iniciar_interface():
         ("<Up>", lambda evento: mover_selecao("cima")),
         ("<Return>", lambda evento: ativar_foco()),
         ("<space>", lambda evento: ativar_foco()),
-        ("<Escape>", lambda evento: encerrar()),
+        ("<Escape>", lambda evento: tratar_escape()),
+        ("M", lambda evento: alternar_modo()),
+        ("m", lambda evento: alternar_modo()),
+        ("S", lambda evento: abrir_configuracoes()),
+        ("s", lambda evento: abrir_configuracoes()),
+        ("C", lambda evento: solicitar_calibracao()),
         ("c", lambda evento: solicitar_calibracao()),
+        ("K", lambda evento: usar_teclado()),
         ("k", lambda evento: usar_teclado()),
     )
     for sequencia, callback in atalhos:
@@ -702,23 +844,25 @@ def iniciar_interface():
     janela.protocol("WM_DELETE_WINDOW", encerrar)
     botoes[0].focus_set()
 
-    try:
-        from livremente.camera import CapturaCamera
-        from livremente.deteccao_facial import DetectorFacial
+    def iniciar_dispositivos():
+        nonlocal camera, detector, ciclo_camera_id
+        try:
+            import cv2
 
-        camera = CapturaCamera()
-        detector = DetectorFacial()
+            from livremente.camera import CapturaCamera
+            from livremente.deteccao_facial import DetectorFacial
+        except ImportError as erro:
+            entrar_em_modo_teclado(erro)
+            return
+        try:
+            camera = CapturaCamera()
+            detector = DetectorFacial()
+        except (OSError, RuntimeError, ValueError, cv2.error) as erro:
+            entrar_em_modo_teclado(erro)
+            return
         estado_sistema.set("SISTEMA ATIVO")
         janela.after(500, solicitar_calibracao)
         ciclo_camera_id = janela.after(0, atualizar_camera)
-    except Exception as erro:
-        if camera is not None:
-            camera.fechar()
-            camera = None
-        estado_sistema.set("MODO TECLADO")
-        estado_rosto.set("Câmera indisponível")
-        vista_camera.configure(
-            text=f"Câmera indisponível\n{erro}\nUse as setas para navegar.",
-        )
 
+    janela.after(100, iniciar_dispositivos)
     janela.mainloop()

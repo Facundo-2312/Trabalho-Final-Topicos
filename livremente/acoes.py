@@ -2,6 +2,8 @@
 
 import os
 import json
+from http.client import HTTPException
+from urllib.error import URLError
 from urllib.request import Request, urlopen
 
 
@@ -28,7 +30,7 @@ def executar_acao(comando):
                 )
                 with urlopen(requisicao, timeout=2):
                     return "Comando enviado para o dispositivo de iluminação."
-            except Exception:
+            except (HTTPException, OSError, TimeoutError, URLError, ValueError):
                 return "Não foi possível comunicar com o dispositivo de iluminação."
 
     return respostas[comando]
