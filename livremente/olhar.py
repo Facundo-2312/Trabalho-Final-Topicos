@@ -58,7 +58,7 @@ class PermanenciaOlhar:
             self.interromper()
             return 0.0, None
         if self.alvo is not None:
-            if agora - self.ultimo_instante > 1.0:
+            if agora - self.ultimo_instante > 1.0 + 1e-9:
                 self.interromper()
             else:
                 self.ultimo_instante = agora
