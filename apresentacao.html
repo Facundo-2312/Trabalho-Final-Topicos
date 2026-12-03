@@ -58,6 +58,25 @@
     .flow .card:not(:last-child)::after { content: "→"; position: absolute; right: -.72rem; top: 50%; color: #16835d; font-weight: bold; z-index: 1; transform: translateY(-50%); }
     code { font-family: Consolas, monospace; background: #e0eee4; color: #164b38; border-radius: .25rem; padding: .1rem .35rem; }
     .small { font-size: 1rem; }
+    .screen-layout { display: grid; grid-template-columns: 1.15fr .85fr; gap: 1.5rem; align-items: center; }
+    .mock { background: #eef3f0; border: 1px solid #c7dacf; border-radius: .75rem; padding: .8rem; box-shadow: 0 .4rem 1rem #193b2e12; font-size: .82rem; }
+    .mock-top { display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin-bottom: .65rem; }
+    .mock-top strong { font-size: 1rem; }
+    .mock-pill { display: inline-block; background: #fff; padding: .3rem .5rem; border-radius: .3rem; }
+    .mock-columns { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+    .mock-pane { background: #fff; border: 1px solid #d5e2d9; padding: .7rem; }
+    .mock-label { display: block; color: #64756d; font-size: .7rem; font-weight: 700; margin-bottom: .5rem; }
+    .mock-camera { min-height: 7rem; display: grid; place-items: center; background: #dde6e1; color: #64756d; text-align: center; padding: .5rem; }
+    .mock-status { color: #176f56; font-weight: 700; margin-top: .5rem; }
+    .mock-button { display: block; background: #f5f8f6; padding: .55rem; margin-bottom: .35rem; border: 1px solid #d2e0d6; text-align: center; font-weight: 700; }
+    .mock-button.selected { outline: 2px solid #16835d; outline-offset: -2px; }
+    .mock-progress { height: .45rem; background: #dce5de; margin: .7rem 0; border-radius: 1rem; }
+    .mock-progress::before { content: ""; display: block; background: #16835d; width: 65%; height: 100%; border-radius: inherit; }
+    .mock-footer { display: flex; justify-content: space-between; padding-top: .6rem; color: #4a665a; font-size: .7rem; }
+    .mock-calibration { background: #172d24; color: white; text-align: center; min-height: 15rem; display: flex; flex-direction: column; justify-content: space-between; padding: 1rem; }
+    .mock-target { display: block; width: 2.5rem; height: 2.5rem; border: .2rem solid white; background: #65e5ac; border-radius: 50%; margin: auto; }
+    .mock-caption { margin: .6rem 0 0; font-size: .8rem; color: #567166; }
+    .explanation p, .explanation li { font-size: clamp(1rem, 1.3vw, 1.2rem); }
     .controls {
       position: fixed; z-index: 3; right: 1rem; bottom: 1rem;
       display: flex; align-items: center; gap: .5rem; padding: .45rem;
@@ -70,14 +89,14 @@
     #counter { font-size: .9rem; min-width: 4rem; text-align: center; font-variant-numeric: tabular-nums; }
     @media (max-width: 700px) {
       .slide { min-height: 100vh; padding: 4rem 1.4rem 6rem; }
-      .grid, .grid.three, .flow { grid-template-columns: 1fr; }
+      .grid, .grid.three, .flow, .screen-layout { grid-template-columns: 1fr; }
       .flow .card:not(:last-child)::after { display: none; }
       .card { padding: 1rem; }
     }
     @media print {
-      @page { size: landscape; margin: 0; }
+      @page { size: 13.333in 7.5in; margin: 0; }
       html { scroll-snap-type: none; }
-      .slide { min-height: 100vh; break-after: page; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+      .slide { height: 7.5in; min-height: 0; padding: .5in .8in; break-after: page; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
       .slide:last-of-type { break-after: auto; }
       .controls { display: none; }
     }
@@ -97,7 +116,7 @@
 
     <section class="slide" id="problema">
       <div class="content">
-        <p class="eyebrow">01 / Contexto e objetivo</p>
+        <p class="eyebrow">Contexto e objetivo</p>
         <h2>Interagir sem depender das mãos</h2>
         <p class="lead">Limitações motoras podem dificultar o uso de mouse e teclado na comunicação digital.</p>
         <div class="callout"><strong>Objetivo:</strong> construir um protótipo acadêmico que permita selecionar
@@ -107,7 +126,7 @@
 
     <section class="slide" id="solucao">
       <div class="content">
-        <p class="eyebrow">02 / Proposta</p>
+        <p class="eyebrow">Proposta</p>
         <h2>Uma câmera. Três formas de entrada.</h2>
         <div class="grid three">
           <div class="card"><span class="number">01</span><h3>Cabeça</h3><p>Movimentos navegam; a permanência confirma.</p></div>
@@ -120,7 +139,7 @@
 
     <section class="slide" id="arquitetura">
       <div class="content">
-        <p class="eyebrow">03 / Arquitetura</p>
+        <p class="eyebrow">Arquitetura</p>
         <h2>Da imagem à ação</h2>
         <div class="flow">
           <div class="card"><h3>Captura</h3><p>Webcam e OpenCV fornecem os quadros.</p></div>
@@ -132,9 +151,105 @@
       </div>
     </section>
 
+    <section class="slide" id="painel">
+      <div class="content">
+        <p class="eyebrow">Tela / Painel de comunicação</p>
+        <h2>Onde acompanhar e agir</h2>
+        <div class="screen-layout">
+          <div>
+            <div class="mock" aria-label="Esquema ilustrativo do painel do aplicativo">
+              <div class="mock-top"><strong>LivreMente</strong><span><span class="mock-pill">Modo: cabeça</span> <span class="mock-pill">Configurações</span></span></div>
+              <div class="mock-columns">
+                <div class="mock-pane"><span class="mock-label">VISÃO AO VIVO</span><div class="mock-camera">Área de vídeo<br>da webcam</div><div class="mock-status">Rosto detectado</div><div>Posição neutra calibrada</div><div>Movimento: X +0.20 · Y +0.00</div></div>
+                <div class="mock-pane"><span class="mock-label">COMO POSSO AJUDAR?</span><span class="mock-button">Preciso de ajuda</span><span class="mock-button selected">Quero água</span><span class="mock-button">Acender luz</span><div class="mock-progress"></div><div>Pedido de água registrado.</div></div>
+              </div>
+              <div class="mock-footer"><span>Calibrar · SISTEMA ATIVO</span><span>M modo · C calibrar · K teclado</span></div>
+            </div>
+            <p class="mock-caption">Esquema ilustrativo da interface; valores e estados são exemplos, não uma captura nem medição real.</p>
+          </div>
+          <div class="explanation">
+            <h3>Leitura da tela</h3>
+            <ul>
+              <li><strong>À esquerda:</strong> vídeo, detecção do rosto, calibração e avisos.</li>
+              <li><strong>À direita:</strong> opções, progresso e resultado da última ação.</li>
+              <li><strong>No cabeçalho:</strong> modo, configurações e indicador de FPS.</li>
+              <li><strong>Na base:</strong> calibrar, sair e atalhos de teclado.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" id="tela-calibracao">
+      <div class="content">
+        <p class="eyebrow">Tela / Calibração do olhar</p>
+        <h2>Nove pontos antes de controlar o olhar</h2>
+        <div class="screen-layout">
+          <div>
+            <div class="mock mock-calibration" aria-label="Esquema ilustrativo da calibração do olhar">
+              <div>Olhe para o círculo e mantenha a cabeça parada · 1/9</div>
+              <span class="mock-target"></span>
+              <div>A calibração pode ser interrompida com K ou Esc.<br><br><span class="mock-pill" style="color:#176f56">Usar teclado</span></div>
+            </div>
+            <p class="mock-caption">Esquema ilustrativo; o círculo percorre nove posições.</p>
+          </div>
+          <div class="explanation">
+            <ol>
+              <li>Acompanhar cada círculo com os olhos, mantendo a cabeça parada.</li>
+              <li>O sistema coleta ao menos oito amostras válidas por ponto, em até 3 segundos.</li>
+              <li>Ao final, valida o mapeamento e retorna ao painel; se falhar, informa o erro e permite recomeçar manualmente.</li>
+            </ol>
+            <p><strong>Alternativa:</strong> usar teclado com <code>K</code>, <code>Esc</code> ou o botão indicado.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" id="seguimento">
+      <div class="content">
+        <p class="eyebrow">Seguimento / O que a interface informa</p>
+        <h2>Do sinal à confirmação</h2>
+        <div class="grid">
+          <div class="card"><h3>Rosto e câmera</h3><p>O estado informa rosto detectado, ausência de rosto ou perda de sinal. Os FPS indicam a taxa de atualização, não a precisão.</p></div>
+          <div class="card"><h3>Movimento da cabeça</h3><p>Após calibrar, X e Y mostram o deslocamento; ao alcançar o limiar, um gesto navega. Voltar ao centro rearma o próximo gesto.</p></div>
+          <div class="card"><h3>Olhar e piscada</h3><p>O alvo é destacado e a barra progride. Após 3 segundos, a piscada solicitada confirma; perda de rastreamento cancela a seleção pendente.</p></div>
+          <div class="card"><h3>Resultado separado</h3><p>O aviso de acompanhamento fica junto à câmera; a última resposta de ação permanece no painel de comandos até outra ação.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" id="configuracoes">
+      <div class="content">
+        <p class="eyebrow">Tela / Configurações</p>
+        <h2>Ajustar a interação</h2>
+        <div class="screen-layout">
+          <div>
+            <div class="mock" aria-label="Esquema ilustrativo das preferências de controle">
+              <div class="mock-pane">
+                <h3>Preferências de controle</h3>
+                <span class="mock-label">Tempo de confirmação da cabeça</span>
+                <div class="mock-progress"></div><div>800 ms — 5000 ms · padrão: 1800 ms</div><br>
+                <span class="mock-label">Sensibilidade do movimento</span>
+                <div class="mock-progress"></div><div>Limiar: 0,08 — 0,30 · padrão: 0,16</div><br>
+                <span class="mock-pill">Cancelar</span> <span class="mock-pill">Guardar</span>
+              </div>
+            </div>
+            <p class="mock-caption">Esquema ilustrativo das opções disponíveis.</p>
+          </div>
+          <div class="explanation">
+            <ul>
+              <li><strong>Tempo:</strong> ajusta a confirmação por permanência do modo cabeça.</li>
+              <li><strong>Sensibilidade:</strong> um limiar menor exige menos deslocamento para navegar.</li>
+              <li><strong>Guardar:</strong> persiste as preferências; o olhar continua usando 3 segundos.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section class="slide" id="cabeca">
       <div class="content">
-        <p class="eyebrow">04 / Modo cabeça</p>
+        <p class="eyebrow">Modo cabeça</p>
         <h2>Movimento para navegar. Permanência para confirmar.</h2>
         <div class="grid">
           <div class="card"><h3>1. Calibrar</h3><p>Olhar para a câmera e manter a cabeça neutra. O sistema calcula a média de 24 amostras.</p></div>
@@ -147,7 +262,7 @@
 
     <section class="slide" id="olhar">
       <div class="content">
-        <p class="eyebrow">05 / Modo olhar</p>
+        <p class="eyebrow">Modo olhar</p>
         <h2>Apontar, esperar e piscar.</h2>
         <div class="grid">
           <div class="card">
@@ -165,7 +280,7 @@
 
     <section class="slide" id="demonstracao">
       <div class="content">
-        <p class="eyebrow">06 / Demonstração ao vivo</p>
+        <p class="eyebrow">Demonstração ao vivo</p>
         <h2>Da calibração ao pedido de água</h2>
         <ol>
           <li>Executar <code>python main.py</code>; a aplicação inicia no modo olhar.</li>
@@ -179,7 +294,7 @@
 
     <section class="slide" id="avaliacao">
       <div class="content">
-        <p class="eyebrow">07 / Avaliação</p>
+        <p class="eyebrow">Avaliação</p>
         <h2>Verificar sem inventar resultados.</h2>
         <div class="grid">
           <div class="card">
@@ -197,7 +312,7 @@
 
     <section class="slide" id="limites">
       <div class="content">
-        <p class="eyebrow">08 / Limitações e próximos passos</p>
+        <p class="eyebrow">Limitações e próximos passos</p>
         <h2>Um protótipo, não uma solução certificada.</h2>
         <ul>
           <li>Iluminação, distância, óculos, oclusão e movimento da câmera podem afetar o rastreamento.</li>
@@ -210,7 +325,7 @@
 
     <section class="slide dark" id="encerramento">
       <div class="content">
-        <p class="eyebrow">09 / Encerramento</p>
+        <p class="eyebrow">Encerramento</p>
         <h2>Mais formas de se comunicar.</h2>
         <p class="lead">LivreMente explora uma interface acessível com recursos disponíveis e deixa explícita a necessidade de validação prática.</p>
         <p class="authors">Obrigado! <span class="muted">· Perguntas</span></p>
