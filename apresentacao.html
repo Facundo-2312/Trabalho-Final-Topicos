@@ -3,113 +3,280 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>LivreMente — apresentação do trabalho final</title>
+  <title>LivreMente — defesa do trabalho final</title>
   <style>
-    :root { color-scheme: light; font-family: "Segoe UI", sans-serif; color: #172f25; }
-    * { box-sizing: border-box; }
-    html { scroll-snap-type: y mandatory; }
-    body { margin: 0; background: #e9f1ec; }
-    section {
-      min-height: 100vh; padding: 8vh 10vw; display: flex;
-      flex-direction: column; justify-content: center; scroll-snap-align: start;
-      border-bottom: 1px solid #c6dbce;
+    :root {
+      color-scheme: light;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      color: #17362e;
+      background: #edf3ee;
     }
-    section:nth-child(even) { background: #fff; }
-    h1 { font-size: clamp(3rem, 8vw, 6rem); margin: 0; color: #176f56; }
-    h2 { font-size: clamp(2.2rem, 5vw, 4rem); margin: 0 0 1.5rem; }
-    p, li { font-size: clamp(1.2rem, 2.2vw, 1.7rem); line-height: 1.5; }
+    * { box-sizing: border-box; }
+    html { scroll-snap-type: y proximity; }
+    body { margin: 0; }
+    .slide {
+      position: relative; min-height: 100vh; padding: 5rem 9vw 6rem;
+      display: flex; flex-direction: column; justify-content: center;
+      scroll-snap-align: start; overflow: hidden;
+      border-bottom: 1px solid #d6e5dc;
+    }
+    .slide:nth-of-type(even) { background: #fff; }
+    .slide.dark { background: #103c32; color: #f5faf6; }
+    .slide.dark::after {
+      content: ""; position: absolute; width: 36rem; height: 36rem;
+      border: 1px solid #ffffff1f; border-radius: 50%; right: -14rem; top: -13rem;
+      box-shadow: 0 0 0 5rem #ffffff08, 0 0 0 10rem #ffffff06;
+      pointer-events: none;
+    }
+    .content { width: min(100%, 1120px); margin: 0 auto; position: relative; z-index: 1; }
+    .eyebrow {
+      color: #287c5f; font-size: .85rem; font-weight: 800;
+      letter-spacing: .14em; text-transform: uppercase; margin: 0 0 1.2rem;
+    }
+    .dark .eyebrow { color: #a4e8c2; }
+    h1, h2, h3, p { margin-top: 0; }
+    h1 { font-size: clamp(4rem, 11vw, 8rem); line-height: .96; letter-spacing: -.06em; margin-bottom: 1.7rem; }
+    h2 { font-size: clamp(2.4rem, 5vw, 4.3rem); line-height: 1.08; letter-spacing: -.04em; max-width: 20ch; margin-bottom: 1.5rem; }
+    h3 { font-size: 1.25rem; margin-bottom: .6rem; }
+    p, li { font-size: clamp(1.05rem, 1.65vw, 1.4rem); line-height: 1.5; }
+    ul, ol { padding-left: 1.35em; margin: .5rem 0 0; }
     li { margin-bottom: .65rem; }
-    .tag { color: #176f56; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
-    .note { border-left: .35rem solid #176f56; padding-left: 1rem; }
-    nav { position: fixed; right: 1rem; bottom: 1rem; background: white; padding: .6rem; border-radius: .5rem; }
-    nav a { color: #176f56; margin: 0 .25rem; }
+    .lead { max-width: 43rem; font-size: clamp(1.4rem, 2.5vw, 2rem); line-height: 1.35; }
+    .muted { color: #567166; }
+    .dark .muted { color: #c3ded0; }
+    .authors { margin-top: 3rem; font-size: 1.05rem; line-height: 1.7; }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+    .grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .card { background: #f2f7f3; border: 1px solid #dcebe1; border-radius: 1rem; padding: 1.5rem; }
+    .card p, .card li { font-size: clamp(1rem, 1.35vw, 1.2rem); }
+    .card p:last-child, .card ul:last-child { margin-bottom: 0; }
+    .number { display: block; color: #16835d; font-size: 2rem; font-weight: 800; margin-bottom: .5rem; }
+    .callout { margin-top: 1.5rem; padding: 1rem 1.25rem; border-left: .3rem solid #16835d; background: #e6f4ea; font-size: 1.1rem; line-height: 1.5; }
+    .dark .callout { background: #ffffff10; border-color: #9de3ba; }
+    .flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; margin: 2rem 0; }
+    .flow .card { position: relative; }
+    .flow .card:not(:last-child)::after { content: "→"; position: absolute; right: -.72rem; top: 50%; color: #16835d; font-weight: bold; z-index: 1; transform: translateY(-50%); }
+    code { font-family: Consolas, monospace; background: #e0eee4; color: #164b38; border-radius: .25rem; padding: .1rem .35rem; }
+    .small { font-size: 1rem; }
+    .controls {
+      position: fixed; z-index: 3; right: 1rem; bottom: 1rem;
+      display: flex; align-items: center; gap: .5rem; padding: .45rem;
+      background: #fff; border: 1px solid #d2e3d8; border-radius: .8rem;
+      box-shadow: 0 .25rem 1rem #193b2e20;
+    }
+    button { font: inherit; color: #164b38; background: #eaf5ed; border: 0; border-radius: .5rem; padding: .55rem .8rem; cursor: pointer; }
+    button:focus-visible, a:focus-visible { outline: 3px solid #d07800; outline-offset: 3px; }
+    button:disabled { opacity: .4; cursor: default; }
+    #counter { font-size: .9rem; min-width: 4rem; text-align: center; font-variant-numeric: tabular-nums; }
+    @media (max-width: 700px) {
+      .slide { min-height: 100vh; padding: 4rem 1.4rem 6rem; }
+      .grid, .grid.three, .flow { grid-template-columns: 1fr; }
+      .flow .card:not(:last-child)::after { display: none; }
+      .card { padding: 1rem; }
+    }
     @media print {
+      @page { size: landscape; margin: 0; }
       html { scroll-snap-type: none; }
-      section { min-height: 100vh; break-after: page; }
-      nav { display: none; }
+      .slide { min-height: 100vh; break-after: page; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+      .slide:last-of-type { break-after: auto; }
+      .controls { display: none; }
     }
   </style>
 </head>
 <body>
-  <nav aria-label="Navegação dos slides">
-    <a href="#inicio">1</a><a href="#problema">2</a><a href="#solucao">3</a>
-    <a href="#funcionamento">4</a><a href="#demonstracao">5</a>
-    <a href="#testes">6</a><a href="#limites">7</a>
+  <main>
+    <section class="slide dark" id="inicio">
+      <div class="content">
+        <p class="eyebrow">Tecnologia assistiva · Visão computacional</p>
+        <h1>LivreMente<span style="color:#a4e8c2">.</span></h1>
+        <p class="lead">Comunicação por movimentos da cabeça e pelo olhar.</p>
+        <p class="authors">Facundo Mederos Sosa · Mirta Fernanda Trindade Rodríguez<br>
+          <span class="muted">Tópicos Avançados em Computação · TADS · IFSul</span></p>
+      </div>
+    </section>
+
+    <section class="slide" id="problema">
+      <div class="content">
+        <p class="eyebrow">01 / Contexto e objetivo</p>
+        <h2>Interagir sem depender das mãos</h2>
+        <p class="lead">Limitações motoras podem dificultar o uso de mouse e teclado na comunicação digital.</p>
+        <div class="callout"><strong>Objetivo:</strong> construir um protótipo acadêmico que permita selecionar
+          comandos predefinidos com uma webcam, usando movimentos da cabeça ou o olhar.</div>
+      </div>
+    </section>
+
+    <section class="slide" id="solucao">
+      <div class="content">
+        <p class="eyebrow">02 / Proposta</p>
+        <h2>Uma câmera. Três formas de entrada.</h2>
+        <div class="grid three">
+          <div class="card"><span class="number">01</span><h3>Cabeça</h3><p>Movimentos navegam; a permanência confirma.</p></div>
+          <div class="card"><span class="number">02</span><h3>Olhar</h3><p>O olhar aponta; permanência e piscada confirmam.</p></div>
+          <div class="card"><span class="number">03</span><h3>Teclado</h3><p>Alternativa para navegar e ativar controles.</p></div>
+        </div>
+        <p class="callout">O controle acontece dentro da janela do LivreMente, não em outras aplicações.</p>
+      </div>
+    </section>
+
+    <section class="slide" id="arquitetura">
+      <div class="content">
+        <p class="eyebrow">03 / Arquitetura</p>
+        <h2>Da imagem à ação</h2>
+        <div class="flow">
+          <div class="card"><h3>Captura</h3><p>Webcam e OpenCV fornecem os quadros.</p></div>
+          <div class="card"><h3>Detecção</h3><p>MediaPipe Face Mesh identifica pontos do rosto e dos olhos.</p></div>
+          <div class="card"><h3>Interpretação</h3><p>Calibração, direção e permanência transformam sinais em seleção.</p></div>
+          <div class="card"><h3>Resposta</h3><p>A interface Tkinter apresenta a ação e o estado de rastreamento.</p></div>
+        </div>
+        <p class="muted small">Python · OpenCV · MediaPipe · NumPy · Tkinter</p>
+      </div>
+    </section>
+
+    <section class="slide" id="cabeca">
+      <div class="content">
+        <p class="eyebrow">04 / Modo cabeça</p>
+        <h2>Movimento para navegar. Permanência para confirmar.</h2>
+        <div class="grid">
+          <div class="card"><h3>1. Calibrar</h3><p>Olhar para a câmera e manter a cabeça neutra. O sistema calcula a média de 24 amostras.</p></div>
+          <div class="card"><h3>2. Navegar</h3><p>Mover a cabeça para mudar o foco e retornar ao centro antes do próximo movimento.</p></div>
+          <div class="card"><h3>3. Confirmar</h3><p>Após navegar, manter o foco no controle até a barra completar: 1,8 s por padrão, configurável.</p></div>
+          <div class="card"><h3>4. Segurança</h3><p>A perda de rosto ou de sinal cancela a permanência pendente.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" id="olhar">
+      <div class="content">
+        <p class="eyebrow">05 / Modo olhar</p>
+        <h2>Apontar, esperar e piscar.</h2>
+        <div class="grid">
+          <div class="card">
+            <h3>Calibração em 9 pontos</h3>
+            <p>Acompanhar os círculos com os olhos e manter a cabeça parada. O mapeamento é validado ao final.</p>
+          </div>
+          <div class="card">
+            <h3>Confirmação intencional</h3>
+            <p>Olhar para um botão por 3 s e piscar quando a interface solicitar. Uma piscada antecipada não confirma.</p>
+          </div>
+        </div>
+        <p class="callout">Se a calibração falhar ou esgotar o prazo de um ponto, use o teclado e tente novamente com <code>C</code> ou <strong>Calibrar</strong>.</p>
+      </div>
+    </section>
+
+    <section class="slide" id="demonstracao">
+      <div class="content">
+        <p class="eyebrow">06 / Demonstração ao vivo</p>
+        <h2>Da calibração ao pedido de água</h2>
+        <ol>
+          <li>Executar <code>python main.py</code>; a aplicação inicia no modo olhar.</li>
+          <li>Para demonstrar cabeça, pressionar <code>M</code> e aguardar a posição neutra ser calibrada.</li>
+          <li>Mover a cabeça até <strong>Quero água</strong>, retornando ao centro entre movimentos.</li>
+          <li>Manter o foco até aparecer <strong>“Pedido de água registrado.”</strong></li>
+        </ol>
+        <p class="callout"><strong>Plano alternativo:</strong> se o rastreamento falhar, usar <code>K</code>, setas e <code>Enter</code>. As ações são demonstrativas; a luz exige webhook configurado.</p>
+      </div>
+    </section>
+
+    <section class="slide" id="avaliacao">
+      <div class="content">
+        <p class="eyebrow">07 / Avaliação</p>
+        <h2>Verificar sem inventar resultados.</h2>
+        <div class="grid">
+          <div class="card">
+            <h3>Testes automatizados</h3>
+            <p>Testam navegação, ações e fluxos de interface com dispositivos simulados. A simulação não demonstra precisão em pessoas reais.</p>
+          </div>
+          <div class="card">
+            <h3>Teste prático proposto</h3>
+            <p>Para cada modo, solicitar cada uma das três opções cinco vezes; registrar acertos, tempo e seleções acidentais.</p>
+          </div>
+        </div>
+        <p class="callout"><strong>Resultados com pessoas e webcam real: pendentes.</strong> Registrar equipamento, iluminação e distância, com consentimento.</p>
+      </div>
+    </section>
+
+    <section class="slide" id="limites">
+      <div class="content">
+        <p class="eyebrow">08 / Limitações e próximos passos</p>
+        <h2>Um protótipo, não uma solução certificada.</h2>
+        <ul>
+          <li>Iluminação, distância, óculos, oclusão e movimento da câmera podem afetar o rastreamento.</li>
+          <li>O desempenho precisa ser avaliado com pessoas e equipamentos diferentes.</li>
+          <li>O pedido de ajuda é uma resposta na tela; não notifica um cuidador automaticamente.</li>
+          <li>O protótipo não deve ser o único meio de pedir ajuda nem substitui tecnologia assistiva profissional.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="slide dark" id="encerramento">
+      <div class="content">
+        <p class="eyebrow">09 / Encerramento</p>
+        <h2>Mais formas de se comunicar.</h2>
+        <p class="lead">LivreMente explora uma interface acessível com recursos disponíveis e deixa explícita a necessidade de validação prática.</p>
+        <p class="authors">Obrigado! <span class="muted">· Perguntas</span></p>
+      </div>
+    </section>
+  </main>
+  <nav class="controls" aria-label="Navegação da apresentação">
+    <button id="previous" type="button" aria-label="Slide anterior">← Anterior</button>
+    <span id="counter" aria-live="polite"></span>
+    <button id="next" type="button" aria-label="Próximo slide">Próximo →</button>
   </nav>
+  <script>
+    const slides = Array.from(document.querySelectorAll(".slide"));
+    const previous = document.getElementById("previous");
+    const next = document.getElementById("next");
+    const counter = document.getElementById("counter");
+    let current = 0;
 
-  <section id="inicio">
-    <p class="tag">Tecnologia assistiva · Visão computacional</p>
-    <h1>LivreMente</h1>
-    <p>Sistema de acessibilidade computacional pelo olhar e movimentos da cabeça</p>
-    <p>Facundo Mederos Sosa · Mirta Fernanda Trindade Rodríguez<br>
-      Tópicos Avançados em Computação — TADS, IFSul</p>
-  </section>
+    function updateControls() {
+      counter.textContent = `${current + 1} / ${slides.length}`;
+      previous.disabled = current === 0;
+      next.disabled = current === slides.length - 1;
+    }
 
-  <section id="problema">
-    <p class="tag">01 · Problema</p>
-    <h2>Interagir sem depender das mãos</h2>
-    <p>Pessoas com limitações motoras podem ter dificuldade para utilizar mouse e teclado,
-      reduzindo sua autonomia na comunicação digital.</p>
-    <p class="note">Objetivo: desenvolver um protótipo acadêmico de controle de interface
-      por movimentos da cabeça.</p>
-  </section>
+    function goTo(index) {
+      current = Math.max(0, Math.min(slides.length - 1, index));
+      slides[current].scrollIntoView({ behavior: "auto", block: "start" });
+      updateControls();
+    }
 
-  <section id="solucao">
-    <p class="tag">02 · Solução</p>
-    <h2>Câmera, rosto e interface acessível</h2>
-    <ul>
-      <li>Câmera convencional captura imagens em tempo real.</li>
-      <li>MediaPipe identifica pontos faciais, posição dos olhos e movimento da cabeça.</li>
-      <li>No olhar, três segundos sobre o botão e uma piscada confirmam a seleção.</li>
-      <li>Python, OpenCV, NumPy e Tkinter integram o protótipo.</li>
-    </ul>
-  </section>
-
-  <section id="funcionamento">
-    <p class="tag">03 · Funcionamento</p>
-    <h2>Da posição neutra ao comando</h2>
-    <ol>
-      <li>Manter a cabeça parada para calibrar a posição neutra.</li>
-      <li>Mover a cabeça para navegar e voltar ao centro antes do próximo movimento.</li>
-      <li>Manter o controle selecionado até a confirmação pela barra de progresso.</li>
-    </ol>
-    <p>No modo olhar, calibre os nove pontos, olhe para um botão por três segundos e pisque
-      após o aviso. A perda de rastreamento cancela a confirmação. O teclado é uma alternativa.</p>
-  </section>
-
-  <section id="demonstracao">
-    <p class="tag">04 · Demonstração</p>
-    <h2>Três comandos predefinidos</h2>
-    <ul>
-      <li><strong>Preciso de ajuda</strong> — resposta visível na tela.</li>
-      <li><strong>Quero água</strong> — resposta visível na tela.</li>
-      <li><strong>Acender luz</strong> — demonstração; webhook opcional.</li>
-    </ul>
-    <p class="note">As respostas não avisam um cuidador automaticamente; a luz só é
-      controlada com uma integração externa configurada.</p>
-  </section>
-
-  <section id="testes">
-    <p class="tag">05 · Avaliação</p>
-    <h2>Testar e registrar</h2>
-    <ul>
-      <li>Testes automatizados verificam lógica e fluxos com câmera simulada.</li>
-      <li>Testes práticos: medir acertos, tempo de seleção e seleções acidentais.</li>
-      <li>Registrar câmera, iluminação, distância e tempo de confirmação.</li>
-    </ul>
-    <p class="note"><strong>Resultados com pessoas e câmera real: pendentes.</strong>
-      Preencher com as medições realizadas antes da apresentação.</p>
-  </section>
-
-  <section id="limites">
-    <p class="tag">06 · Limitações e próximos passos</p>
-    <h2>Protótipo acadêmico</h2>
-    <ul>
-      <li>O desempenho depende da pessoa, da câmera e do ambiente.</li>
-      <li>O controle pelo olhar e a detecção de piscadas são experimentais.</li>
-      <li>São necessários testes práticos antes de concluir sobre a precisão.</li>
-      <li>O sistema não substitui tecnologia assistiva profissional nem deve ser o único meio de pedir ajuda.</li>
-    </ul>
-  </section>
+    previous.addEventListener("click", () => goTo(current - 1));
+    next.addEventListener("click", () => goTo(current + 1));
+    document.addEventListener("keydown", (event) => {
+      if (event.altKey || event.ctrlKey || event.metaKey ||
+          /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(event.target.tagName) ||
+          event.target.isContentEditable) return;
+      if (["ArrowRight", "ArrowDown", "PageDown"].includes(event.key)) {
+        event.preventDefault();
+        goTo(current + 1);
+      } else if (["ArrowLeft", "ArrowUp", "PageUp"].includes(event.key)) {
+        event.preventDefault();
+        goTo(current - 1);
+      } else if (event.key === "Home") {
+        event.preventDefault();
+        goTo(0);
+      } else if (event.key === "End") {
+        event.preventDefault();
+        goTo(slides.length - 1);
+      }
+    });
+    window.addEventListener("scroll", () => {
+      const midpoint = window.innerHeight / 2;
+      let closest = 0;
+      let distance = Infinity;
+      slides.forEach((slide, index) => {
+        const rect = slide.getBoundingClientRect();
+        const candidate = Math.abs(rect.top + rect.height / 2 - midpoint);
+        if (candidate < distance) {
+          closest = index;
+          distance = candidate;
+        }
+      });
+      current = closest;
+      updateControls();
+    }, { passive: true });
+    updateControls();
+  </script>
 </body>
 </html>

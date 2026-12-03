@@ -19,6 +19,7 @@ from livremente.config import (
     LIMIAR_ZONA_NEUTRA,
     NOME_APLICACAO,
     TEMPO_ATIVACAO_MS,
+    TEMPO_CALIBRACAO_PONTO_MS,
     TEMPO_OLHAR_MS,
 )
 from livremente.navegacao import deslocamento_cabeca, indice_seguinte, interpretar_movimento
@@ -82,6 +83,7 @@ def iniciar_interface():
     encerrando = False
 
     mensagem = tk.StringVar(value="Centralize o rosto e inicie a calibração.")
+    resposta_acao = tk.StringVar(value="")
     estado_sistema = tk.StringVar(value="SISTEMA INICIALIZANDO")
     estado_rosto = tk.StringVar(value="Aguardando câmera")
     texto_calibracao = tk.StringVar(value="Olhar não calibrado")
@@ -183,9 +185,12 @@ def iniciar_interface():
         resposta = executar_acao(comando)
         erro_registro = registrar_teste(comando, origem)
         if erro_registro is None:
-            mensagem.set(resposta)
+            resposta_acao.set(resposta)
         else:
-            mensagem.set(f"{resposta} Aviso: não foi possível registrar a ação ({erro_registro}).")
+            resposta_acao.set(
+                f"{resposta} Aviso: não foi possível registrar a ação ({erro_registro})."
+            )
+        mensagem.set("Seleção concluída.")
 
     def atualizar_progresso(botao):
         nonlocal temporizador_progresso_id
@@ -241,10 +246,12 @@ def iniciar_interface():
             tela_calibracao = tk.Canvas(janela, bg="#172D24", highlightthickness=0)
             tela_calibracao.place(x=0, y=0, relwidth=1, relheight=1)
             tk.Misc.tkraise(tela_calibracao)
+            inicio_calibracao = time.monotonic()
             calibracao_olhar = {
                 "alvos": [(x, y) for y in (0.16, 0.50, 0.84)
                           for x in (0.14, 0.50, 0.86)],
-                "indice": 0, "inicio": time.monotonic(), "inicio_perda": None,
+                "indice": 0, "inicio": inicio_calibracao,
+                "inicio_prazo": inicio_calibracao, "inicio_perda": None,
                 "amostras": [], "olhos": [],
                 "botao_teclado": tk.Button(
                     tela_calibracao,
@@ -314,21 +321,37 @@ def iniciar_interface():
         if calibracao_olhar is None:
             return
         decorrido = agora - calibracao_olhar["inicio"]
+        prazo_esgotado = (
+            agora - calibracao_olhar["inicio_prazo"]
+            >= TEMPO_CALIBRACAO_PONTO_MS / 1000
+        )
         if olhos is None:
-            if calibracao_olhar["inicio_perda"] is None:
-                calibracao_olhar["inicio_perda"] = agora
-            elif agora - calibracao_olhar["inicio_perda"] > 1.0:
-                calibracao_olhar["inicio"] = agora
-                calibracao_olhar["amostras"] = []
-            desenhar_calibracao("Olhos não detectados. Ajuste a iluminação e continue olhando.")
-            return
-        calibracao_olhar["inicio_perda"] = None
+            if not prazo_esgotado:
+                if calibracao_olhar["inicio_perda"] is None:
+                    calibracao_olhar["inicio_perda"] = agora
+                elif agora - calibracao_olhar["inicio_perda"] > 1.0:
+                    calibracao_olhar["inicio"] = agora
+                    calibracao_olhar["amostras"] = []
+                desenhar_calibracao(
+                    "Olhos não detectados. Ajuste a iluminação e continue olhando."
+                )
+                return
+        else:
+            calibracao_olhar["inicio_perda"] = None
         if olhos is not None and decorrido >= 1.0:
             calibracao_olhar["amostras"].append(olhos)
-        if decorrido < 2.5:
+        if decorrido < 2.5 and not prazo_esgotado:
             return
         amostras = calibracao_olhar["amostras"]
         if len(amostras) < 8:
+            if prazo_esgotado:
+                usar_teclado()
+                texto_calibracao.set("Olhar não calibrado")
+                mensagem.set(
+                    "Tempo de calibração do olhar esgotado. "
+                    "Use as setas e Enter ou pressione C para tentar novamente."
+                )
+                return
             desenhar_calibracao("Aguardando amostras suficientes. Continue olhando para o ponto.")
             return
         calibracao_olhar["olhos"].append(
@@ -337,19 +360,28 @@ def iniciar_interface():
         )
         calibracao_olhar["indice"] += 1
         calibracao_olhar["inicio"] = agora
+        calibracao_olhar["inicio_prazo"] = agora
         calibracao_olhar["amostras"] = []
         if calibracao_olhar["indice"] < len(calibracao_olhar["alvos"]):
             desenhar_calibracao()
             return
+        if len(calibracao_olhar["olhos"]) != len(calibracao_olhar["alvos"]):
+            usar_teclado()
+            texto_calibracao.set("Olhar não calibrado")
+            mensagem.set(
+                "Calibração do olhar incompleta. "
+                "Use as setas e Enter ou pressione C para tentar novamente."
+            )
+            return
         try:
             mapeador.calibrar(calibracao_olhar["olhos"], calibracao_olhar["alvos"])
         except ValueError as erro:
-            mensagem.set(str(erro))
-            texto_calibracao.set("Calibração imprecisa; tentando novamente.")
-            calibracao_olhar["indice"] = 0
-            calibracao_olhar["inicio"] = agora
-            calibracao_olhar["olhos"] = []
-            desenhar_calibracao(f"{erro} A calibração recomeçará.")
+            usar_teclado()
+            texto_calibracao.set("Olhar não calibrado")
+            mensagem.set(
+                f"Falha na calibração do olhar: {erro}. "
+                "Use as setas e Enter ou pressione C para tentar novamente."
+            )
             return
         else:
             geometria_calibrada = geometria_janela()
@@ -449,7 +481,7 @@ def iniciar_interface():
             if ativado in botoes:
                 comando = opcoes[botoes.index(ativado)][1]
                 ativar_acao(comando, "piscada")
-                mensagem.set(f"Piscada detectada. {mensagem.get()}")
+                mensagem.set("Piscada detectada.")
             else:
                 mensagem.set(f"Piscada detectada: {ativado.cget('text')}.")
                 ativado.invoke()
@@ -843,6 +875,11 @@ def iniciar_interface():
         painel_video, textvariable=texto_movimento,
         font=("Segoe UI", 9), fg=SECUNDARIO, bg=SUPERFICIE,
     ).pack(anchor="w", padx=18, pady=(0, 10))
+    tk.Label(
+        painel_video, textvariable=mensagem,
+        font=("Segoe UI", 11), fg=TEXTO, bg=SUPERFICIE,
+        justify="left", wraplength=390, height=3, anchor="nw",
+    ).pack(fill="x", padx=18)
 
     painel_acoes = tk.Frame(
         conteudo, bg=SUPERFICIE,
@@ -880,7 +917,7 @@ def iniciar_interface():
         style="Livre.Horizontal.TProgressbar",
     ).pack(fill="x", padx=20, pady=(10, 8))
     tk.Label(
-        painel_acoes, textvariable=mensagem,
+        painel_acoes, textvariable=resposta_acao,
         font=("Segoe UI", 11), fg=TEXTO, bg=SUPERFICIE,
         justify="left", wraplength=390, height=3, anchor="nw",
     ).pack(fill="x", padx=20)

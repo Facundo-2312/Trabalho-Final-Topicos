@@ -35,7 +35,7 @@ Com o ambiente virtual ativado, execute:
 python main.py
 ```
 
-A aplicação inicia no modo **olhar** e abre a câmera automaticamente. Mantenha a cabeça parada e siga com os olhos cada um dos nove círculos de calibração. Para abandoná-la, selecione **Usar teclado**, ou pressione `K` ou `Esc`. Após a calibração, com a janela ativa, o cursor acompanha o olhar dentro do LivreMente. Olhe para um botão durante **3 segundos**; quando aparecer **pisque para confirmar**, feche e reabra os dois olhos para ativá-lo. A barra mostra o progresso. Piscadas antes do aviso não confirmam; após uma ativação, olhe para fora do botão antes de ativá-lo novamente.
+A aplicação inicia no modo **olhar** e abre a câmera automaticamente. Mantenha a cabeça parada e siga com os olhos cada um dos nove círculos de calibração; cada ponto exige pelo menos oito amostras válidas e tem prazo máximo de **3 segundos**. Se o prazo de um ponto se esgotar ou o mapeamento final falhar, a calibração volta à tela principal sem reiniciar automaticamente: use as setas e `Enter`, ou selecione **Calibrar** ou pressione `C` para tentar novamente. Para interromper uma calibração em andamento, selecione **Usar teclado** ou pressione `K` ou `Esc`. Após a calibração, com a janela ativa, o cursor acompanha o olhar dentro do LivreMente. Olhe para um botão durante **3 segundos**; quando aparecer **pisque para confirmar**, feche e reabra os dois olhos para ativá-lo. A barra mostra o progresso. Piscadas antes do aviso não confirmam; após uma ativação, olhe para fora do botão antes de ativá-lo novamente.
 
 O cursor não controla outras aplicações. A perda de rastreamento, a mudança de alvo ou a saída da janela ativa cancelam a confirmação pendente. A calibração do olhar é refeita ao voltar ao modo ou alterar a posição ou o tamanho da janela. A configuração de tempo de confirmação afeta apenas o modo cabeça; o olhar usa sempre três segundos.
 
@@ -47,7 +47,7 @@ As setas navegam por todos os controles; quando o foco estiver em um ajuste, ela
 
 Para melhores resultados, posicione-se de frente para a câmera, mantenha a cabeça e a janela estáveis, use iluminação uniforme e mantenha os olhos visíveis. O rastreamento por webcam é experimental: reflexos, óculos, oclusão, iluminação, distância e movimento da cabeça podem reduzir a precisão. É necessário testar a calibração e as seleções com cada pessoa e equipamento; não use o protótipo como único meio de pedir ajuda.
 
-As opções **Preciso de ajuda**, **Quero água** e **Acender luz** exibem respostas na tela. Por padrão, as ações são simuladas; a luz pode ser conectada a um webhook conforme descrito abaixo.
+As opções **Preciso de ajuda**, **Quero água** e **Acender luz** exibem respostas no painel de ações, separadas dos avisos de acompanhamento da câmera. A resposta permanece visível até a próxima ação. Por padrão, as ações são simuladas; a luz pode ser conectada a um webhook conforme descrito abaixo.
 
 ## Testes
 
@@ -88,7 +88,7 @@ Uma simulação não comprova precisão em pessoas reais. Antes da apresentaçã
 
 O arquivo local de ações registra horário, comando, origem e configurações, mas não mede a intenção, o tempo total da tarefa nem identifica seleções acidentais. Essas informações devem ser anotadas pelo avaliador. O protocolo deve ser adaptado às condições da pessoa, sem forçar movimentos desconfortáveis.
 
-O roteiro da apresentação está em [apresentacao.html](apresentacao.html); abra-o em um navegador e preencha os resultados práticos antes da apresentação.
+A apresentação está em [apresentacao.html](apresentacao.html): abra-a em um navegador e navegue pelos slides com os botões ou as setas do teclado. Atualize os resultados práticos após as medições, antes da defesa.
 
 ## Documentação técnica simplificada
 
